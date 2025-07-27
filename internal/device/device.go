@@ -1,0 +1,117 @@
+package device
+
+import (
+	"context"
+	"estacionamiento-backend/internal/protocol"
+	"fmt"
+	"golang.org/x/crypto/bcrypt"
+	"log"
+	"net"
+	"time"
+)
+
+type Manager interface {
+	Add(c *Device)
+	Remove(c *Device)
+	Get(addr *net.UDPAddr) *Device
+	GetAll() []*Device
+	HandlePacket(addr *net.UDPAddr, frame protocol.Frame) error
+	Broadcast(packet protocol.Packet) int
+	Send(addr *net.UDPAddr, packet protocol.Packet) error
+}
+
+type Repository interface {
+	FetchByUID(context.Context, *Device, string) error
+	Create(context.Context, *Device) error
+	Save(context.Context, *Device) error
+}
+
+type Stage byte
+
+const (
+	HANDSHAKE Stage = iota
+	AUTHENTICATION
+	READY
+)
+
+const TimestampLayout = "02/01/2006 15:04:05"
+
+type Device struct {
+	uid       string
+	addr      *net.UDPAddr
+	stage     Stage
+	createdAt time.Time
+	lastSeen  time.Time
+	secret    string
+}
+
+func NewDevice(addr *net.UDPAddr) *Device {
+	return &Device{
+		addr:      addr,
+		stage:     HANDSHAKE,
+		createdAt: time.Now(),
+		lastSeen:  time.Now(),
+	}
+}
+
+func (c *Device) String() string {
+	return fmt.Sprintf("%s[%d] - [%s] last connection: %s", c.addr, c.stage, c.createdAt.Format(TimestampLayout), c.lastSeen.Format(TimestampLayout))
+}
+
+func (c *Device) SetLastSeen(t time.Time) {
+	c.lastSeen = t
+}
+
+func (c *Device) SetStage(s Stage) {
+	c.stage = s
+}
+
+func (c *Device) SetSecret(secret string) {
+	c.secret = secret
+}
+
+func (c *Device) UID() string {
+	return c.uid
+}
+func (c *Device) Addr() *net.UDPAddr {
+	return c.addr
+}
+func (c *Device) Stage() Stage {
+	return c.stage
+}
+func (c *Device) CreatedAt() time.Time {
+	return c.createdAt
+}
+func (c *Device) LastSeen() time.Time {
+	return c.lastSeen
+}
+
+func (c *Device) Handshake(timestamp time.Time) (time.Time, error) {
+	now := time.Now()
+	if c.Stage() != HANDSHAKE {
+		return now, fmt.Errorf("handshake out-stage")
+	}
+	c.SetStage(AUTHENTICATION)
+	ping := now.Unix() - timestamp.Unix()
+	log.Printf("Handshake from %s [%s] at %s (%dms)", c.addr.String(), c.uid, timestamp.Format(TimestampLayout), ping)
+	return now, nil
+}
+
+func (c *Device) Authenticate(uid string, token string) error {
+	if c.Stage() != AUTHENTICATION {
+		return fmt.Errorf("invalid stage")
+	}
+	c.uid = uid
+	if c.secret == "" {
+		return fmt.Errorf("connection has not been populate yet")
+	}
+	if token == "" {
+		return fmt.Errorf("invalid token")
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(c.secret), []byte(token)); err != nil {
+		return nil
+	}
+	c.SetLastSeen(time.Now())
+	c.SetStage(READY)
+	return nil
+}
