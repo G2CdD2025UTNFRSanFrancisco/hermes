@@ -56,19 +56,19 @@ Cada mensaje es un paquete con estructura binaria:
 
 #### Etapa: Handshake
 
-* `0x01` - `ServerboundHandshake`: timestamp del dispositivo.
-* `0x02` - `ClientboundHandshake`: timestamp de respuesta del servidor.
+* `0` - `ServerboundHandshake`: timestamp del dispositivo.
+* `129` - `ClientboundHandshake`: timestamp de respuesta del servidor.
 
 #### Etapa: Authentication
-* `0x03` - `ServerboundAuthenticateRequest`: UID y token de autenticación.
-* `0x04` - `ClientboundAuthenticationResponse`: resultado del login.
+* `1` - `ServerboundAuthenticateRequest`: UID y token de autenticación.
+* `130` - `ClientboundAuthenticationResponse`: resultado del login.
 
 #### Etapa: READY
 
-* `0x05` - `ServerboundSlotStatusUpdate`: el dispositivo informa su estado (libre/ocupado).
-* `0x06` - `ServerboundHeartbeat`: el dispositivo envia constantemente este packet para informar al servidor que se encuentra ONLINE
-* `0x06` - `ServerboundErrorReport`: el dispositivo informa al servidor en caso de error.
-* `0x06` - `ClientboundHearbeatAck`: el servidor responde al Heartbeat del cliente para informar que se encuentra ONLINE.
+* `2` - `ServerboundHeartbeat`: el dispositivo envia constantemente este packet para informar al servidor que se encuentra ONLINE
+* `3` - `ServerboundSlotStatusUpdate`: el dispositivo informa su estado (libre/ocupado).
+* `4` - `ServerboundErrorReport`: el dispositivo informa al servidor en caso de error.
+* `131` - `ClientboundHearbeatAck`: el servidor responde al Heartbeat del cliente para informar que se encuentra ONLINE.
 
 ---
 
