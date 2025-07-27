@@ -1,6 +1,6 @@
 # Backend Sistema de Estacionamiento
 
-Este proyecto forma parte de la cátedra **Comunicación de Datos 2025** de la carrera **Ingeniería en Sistemas de Información** en la **UTN Facultad Regional San Francisco**. Nuestro grupo está desarrollando una solución para la detección de ocupación en un parque de estacionamiento mediante sensores de distancia conectados a microcontroladores ESP32.
+Este proyecto forma parte de la cátedra **Comunicación de Datos 2025** de la carrera **Ingeniería en Sistemas de Información** en la **UTN Facultad Regional San Francisco**. Nuestro grupo está desarrollando una solución para la detección de ocupación en el parque de estacionamiento de la facultad mediante sensores de distancia conectados a microcontroladores ESP32.
 
 ---
 
