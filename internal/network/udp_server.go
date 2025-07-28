@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"estacionamiento-backend/internal/device"
+	"estacionamiento-backend/internal/parking"
 	"estacionamiento-backend/internal/protocol"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"log"
 	"net"
+	"sync"
 	"time"
 )
 
@@ -23,23 +25,27 @@ type Server struct {
 	conn  *net.UDPConn
 	state ServerState
 	ctx   context.Context
+	wg    *sync.WaitGroup
 	pool  *pgxpool.Pool
 
 	buf               []byte
 	connectionManager device.Manager
+	statusHandler     *parking.StatusHandler
 	dispatcher        *protocol.Dispatcher
 }
 
-func NewServer(addr string, ctx context.Context) (*Server, context.Context, context.CancelFunc) {
+func NewServer(addr string, ctx context.Context, wg *sync.WaitGroup) (*Server, context.Context, context.CancelFunc) {
 	ctx, cancel := context.WithCancel(ctx)
 	server := &Server{
 		addr:  addr,
 		state: Idle,
 		ctx:   ctx,
+		wg:    wg,
 		buf:   make([]byte, protocol.MaxFrameSize),
 	}
 	server.dispatcher = protocol.NewDispatcher()
 	server.connectionManager = device.NewDeviceManager(server, server.dispatcher)
+	server.statusHandler = parking.NewStatusHandler()
 	return server, ctx, cancel
 }
 
@@ -65,6 +71,10 @@ func (s *Server) Devices() device.Manager {
 
 func (s *Server) Dispatcher() *protocol.Dispatcher {
 	return s.dispatcher
+}
+
+func (s *Server) StatusHandler() *parking.StatusHandler {
+	return s.statusHandler
 }
 
 func (s *Server) Close() {

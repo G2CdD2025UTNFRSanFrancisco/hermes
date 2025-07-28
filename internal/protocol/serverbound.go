@@ -103,14 +103,13 @@ func (s *ServerboundHeartbeatRequest) Decode(frame Frame) error {
 	return nil
 }
 
-/*
-type ServerboundParkingSlotStatusUpdate struct {
-	Status parking.Status
+type ServerboundSlotStatusUpdate struct {
+	Status byte
 }
 
-func (s *ServerboundParkingSlotStatusUpdate) Encode() (Frame, error) {
+func (s *ServerboundSlotStatusUpdate) Encode() (Frame, error) {
 	writer := NewFrameWriter().UID(s.UID())
-	if err := writer.WriteByte(byte(s.Status)); err != nil {
+	if err := writer.WriteByte(s.Status); err != nil {
 		return nil, err
 	}
 	frame, err := writer.Write()
@@ -120,16 +119,16 @@ func (s *ServerboundParkingSlotStatusUpdate) Encode() (Frame, error) {
 	return frame, nil
 }
 
-func (s *ServerboundParkingSlotStatusUpdate) Decode(frame Frame) error {
+func (s *ServerboundSlotStatusUpdate) Decode(frame Frame) error {
 	reader := NewFrameReader(frame)
 	status, err := reader.ReadByte()
 	if err != nil {
 		return err
 	}
-	s.Status = parking.Status(status)
+	s.Status = status
 	return nil
 }
 
-func (s *ServerboundParkingSlotStatusUpdate) UID() byte {
+func (s *ServerboundSlotStatusUpdate) UID() byte {
 	return ServerboundSlotStatusUpdateUID
-}*/
+}

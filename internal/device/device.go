@@ -36,10 +36,26 @@ const (
 
 const TimestampLayout = "02/01/2006 15:04:05"
 
+type Status byte
+
+const (
+	FREE Status = iota
+	OCCUPIED
+	OFFLINE
+	UNKNOWN
+)
+
+func (s Status) Valid() bool {
+	return s == FREE || s == OCCUPIED || s == OFFLINE || s == UNKNOWN
+}
+
 type Device struct {
 	uid       string
 	addr      *net.UDPAddr
 	stage     Stage
+	status    Status
+	col       int
+	row       int
 	createdAt time.Time
 	lastSeen  time.Time
 	secret    string
@@ -47,10 +63,9 @@ type Device struct {
 
 func NewDevice(addr *net.UDPAddr) *Device {
 	return &Device{
-		addr:      addr,
-		stage:     HANDSHAKE,
-		createdAt: time.Now(),
-		lastSeen:  time.Now(),
+		addr:   addr,
+		stage:  HANDSHAKE,
+		status: UNKNOWN,
 	}
 }
 
@@ -61,13 +76,14 @@ func (c *Device) String() string {
 func (c *Device) SetLastSeen(t time.Time) {
 	c.lastSeen = t
 }
-
 func (c *Device) SetStage(s Stage) {
 	c.stage = s
 }
-
 func (c *Device) SetSecret(secret string) {
 	c.secret = secret
+}
+func (c *Device) SetStatus(s Status) {
+	c.status = s
 }
 
 func (c *Device) UID() string {
@@ -84,6 +100,15 @@ func (c *Device) CreatedAt() time.Time {
 }
 func (c *Device) LastSeen() time.Time {
 	return c.lastSeen
+}
+func (c *Device) Col() int {
+	return c.col
+}
+func (c *Device) Row() int {
+	return c.row
+}
+func (c *Device) Status() Status {
+	return c.status
 }
 
 func (c *Device) Handshake(timestamp time.Time) (time.Time, error) {
