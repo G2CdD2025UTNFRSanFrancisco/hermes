@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"estacionamiento-backend/internal/device"
 	"estacionamiento-backend/internal/protocol"
 	"fmt"
 	"log"
@@ -14,7 +15,7 @@ import (
 
 func main() {
 	start := time.Now()
-	_, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(context.Background())
 	conn, err := net.Dial("udp", ":8765")
 	if err != nil {
 		log.Fatalln("Failed to connect to server:", err)
@@ -65,6 +66,21 @@ func main() {
 				continue
 			}
 
+			if frame.UID() == protocol.ClientboundAuthenticationResponseUID {
+				packet := protocol.ClientboundAuthenticationResponse{}
+				if err := packet.Decode(frame); err != nil {
+					log.Printf("Failed to decode client bound handshake packet: %s\n", err)
+				}
+				if packet.Result != protocol.SUCCESS {
+					log.Println("authentication failed")
+					continue
+				}
+
+				log.Println("Welcome!")
+				go UpdateStatus(ctx, conn)
+				continue
+			}
+
 			log.Printf("Received from server frame: %s\n", frame.String())
 		}
 	}
@@ -99,5 +115,29 @@ func SendAuthentication(conn net.Conn) {
 	}
 	if _, err := conn.Write(frame); err != nil {
 		log.Fatalln("Failed to write authentication packet:", err)
+	}
+}
+
+func UpdateStatus(ctx context.Context, conn net.Conn) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		default:
+			var status device.Status
+			_, _ = fmt.Scanf("%d", &status)
+			if status.Valid() {
+				update := protocol.ServerboundSlotStatusUpdate{
+					Status: byte(status),
+				}
+				frame, err := update.Encode()
+				if err != nil {
+					log.Fatalln("Failed to encode update packet:", err)
+				}
+				if _, err := conn.Write(frame); err != nil {
+					log.Fatalln("Failed to write update packet:", err)
+				}
+			}
+		}
 	}
 }

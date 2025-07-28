@@ -5,23 +5,34 @@ import (
 	"estacionamiento-backend/internal/device"
 	"estacionamiento-backend/internal/handlers"
 	"estacionamiento-backend/internal/network"
+	"estacionamiento-backend/internal/ws"
 	"log"
 	"os"
 	"os/signal"
+	"sync"
 )
 
 func main() {
-	server, _, cancel := network.NewServer(":8765", context.Background())
-	defer cancel()
+	wg := &sync.WaitGroup{}
+	udpServer, ctx, cancel := network.NewServer(":8765", context.Background(), wg)
+	updatesChan := udpServer.StatusHandler().Chan()
+	wsServer := ws.NewWebSocketServer(":5555", updatesChan, ctx, wg)
+	defer func() {
+		cancel()
+		wg.Wait()
+		log.Println("All services had been closed.")
+	}()
 
-	if err := server.Start(); err != nil {
+	if err := udpServer.Start(); err != nil {
 		log.Fatalln("Failed to start server:", err)
 	}
 
-	server.ConfigureDatabase("postgres://root:root@localhost/estacionamiento?sslmode=disable")
-	go server.Listen()
+	udpServer.ConfigureDatabase("postgres://root:root@localhost/estacionamiento?sslmode=disable")
+	go udpServer.Listen()
+	go wsServer.Start()
+	go wsServer.Run()
 
-	sbh := handlers.NewServerboundPacketsHandler(server, device.NewRepositoryImpl(server.Pool()))
+	sbh := handlers.NewServerboundPacketsHandler(udpServer, device.NewRepositoryImpl(udpServer.Pool()))
 	sbh.RegisterHandlers()
 
 	signalChan := make(chan os.Signal, 1)
