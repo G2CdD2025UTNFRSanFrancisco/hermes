@@ -69,6 +69,7 @@ func (s *Server) Dispatcher() *protocol.Dispatcher {
 
 func (s *Server) Close() {
 	s.state = Idle
+	s.pool.Close()
 	if err := s.conn.Close(); err != nil {
 		log.Fatalln("Failed to close UDP connection:", err)
 	}
