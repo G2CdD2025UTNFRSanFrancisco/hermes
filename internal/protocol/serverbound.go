@@ -73,16 +73,20 @@ func (s *ServerboundAuthenticationRequest) Decode(frame Frame) error {
 	return nil
 }
 
-type ServerboundHeartbeatRequest struct {
+type ServerboundHeartbeat struct {
+	Status    byte
 	Timestamp time.Time
 }
 
-func (s *ServerboundHeartbeatRequest) UID() byte {
+func (s *ServerboundHeartbeat) UID() byte {
 	return ServerboundHeartbeatUID
 }
 
-func (s *ServerboundHeartbeatRequest) Encode() (Frame, error) {
+func (s *ServerboundHeartbeat) Encode() (Frame, error) {
 	writer := NewFrameWriter().UID(s.UID())
+	if err := writer.WriteByte(s.Status); err != nil {
+		return nil, err
+	}
 	if err := writer.WriteUint64(uint64(s.Timestamp.UnixNano())); err != nil {
 		return nil, err
 	}
@@ -93,12 +97,17 @@ func (s *ServerboundHeartbeatRequest) Encode() (Frame, error) {
 	return frame, nil
 }
 
-func (s *ServerboundHeartbeatRequest) Decode(frame Frame) error {
+func (s *ServerboundHeartbeat) Decode(frame Frame) error {
 	reader := NewFrameReader(frame)
+	status, err := reader.ReadByte()
+	if err != nil {
+		return err
+	}
 	nano, err := reader.ReadUint64()
 	if err != nil {
 		return err
 	}
+	s.Status = status
 	s.Timestamp = time.Unix(0, int64(nano))
 	return nil
 }

@@ -13,6 +13,8 @@ import (
 	"time"
 )
 
+var currentStatus = device.OFFLINE
+
 func main() {
 	start := time.Now()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -77,10 +79,11 @@ func main() {
 				}
 
 				log.Println("Welcome!")
+				currentStatus = device.UNKNOWN
+				go HeartbeatsJob(ctx, conn)
 				go UpdateStatus(ctx, conn)
 				continue
 			}
-
 			log.Printf("Received from server frame: %s\n", frame.String())
 		}
 	}
@@ -118,6 +121,31 @@ func SendAuthentication(conn net.Conn) {
 	}
 }
 
+func HeartbeatsJob(ctx context.Context, conn net.Conn) {
+	ticker := time.NewTicker(5 * time.Second)
+	heartbeat := &protocol.ServerboundHeartbeat{}
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if currentStatus == device.OFFLINE {
+				continue
+			}
+			heartbeat.Status = byte(currentStatus)
+			heartbeat.Timestamp = time.Now()
+			frame, err := heartbeat.Encode()
+			if err != nil {
+				log.Fatalln("Failed to encode heartbeat packet:", err)
+			}
+			if _, err := conn.Write(frame); err != nil {
+				log.Fatalln("Failed to write heartbeat packet:", err)
+			}
+		}
+	}
+}
+
 func UpdateStatus(ctx context.Context, conn net.Conn) {
 	for {
 		select {
@@ -127,6 +155,7 @@ func UpdateStatus(ctx context.Context, conn net.Conn) {
 			var status device.Status
 			_, _ = fmt.Scanf("%d", &status)
 			if status.Valid() {
+				currentStatus = status
 				update := protocol.ServerboundSlotStatusUpdate{
 					Status: byte(status),
 				}

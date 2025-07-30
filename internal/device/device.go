@@ -49,6 +49,10 @@ func (s Status) Valid() bool {
 	return s == FREE || s == OCCUPIED || s == OFFLINE || s == UNKNOWN
 }
 
+func (s Status) IsServerbound() bool {
+	return s == OFFLINE || s == UNKNOWN
+}
+
 type Device struct {
 	uid       string
 	addr      *net.UDPAddr
@@ -139,4 +143,32 @@ func (c *Device) Authenticate(uid string, token string) error {
 	c.SetLastSeen(time.Now())
 	c.SetStage(READY)
 	return nil
+}
+
+func (c *Device) UpdateStatus(status Status) bool {
+	if c.Stage() != READY {
+		return false
+	}
+	if c.Status() == status {
+		return false
+	}
+	if status.IsServerbound() {
+		return false
+	}
+	c.SetStatus(status)
+	c.SetLastSeen(time.Now())
+	log.Printf("Switching %s status from %d to %d", c.UID(), c.Status(), status)
+	return true
+}
+
+func (c *Device) Heartbeat(status Status) bool {
+	if c.Stage() != READY {
+		return false
+	}
+	c.SetLastSeen(time.Now())
+	update := c.Status() != status && !status.IsServerbound()
+	if update {
+		c.SetStatus(status)
+	}
+	return update
 }

@@ -66,9 +66,25 @@ func (h *ServerboundPacketsHandler) HandleServerboundSlotStatusUpdate(addr *net.
 	if !status.Valid() {
 		return
 	}
-	log.Printf("Switching %s status from %d to %d", conn.UID(), conn.Status(), status)
-	conn.SetStatus(status)
-	h.server.StatusHandler().HandleUpdate(parking.NewStatusUpdate(conn.UID(), status, conn.Col(), conn.Row()))
+	h.updateStatus(conn, status, conn.UpdateStatus)
+	// conn.SetStatus(status)
+	// h.server.StatusHandler().HandleUpdate(parking.NewStatusUpdate(conn.UID(), status, conn.Col(), conn.Row()))
+}
+
+func (h *ServerboundPacketsHandler) HandleServerboundHeartbeat(addr *net.UDPAddr, heartbeat *protocol.ServerboundHeartbeat) {
+	conn := h.server.Devices().Get(addr)
+	status := device.Status(heartbeat.Status)
+	if !status.Valid() {
+		return
+	}
+	/*update := conn.Heartbeat(status)
+	if update {
+		h.server.StatusHandler().HandleUpdate(parking.NewStatusUpdate(conn.UID(), status, conn.Col(), conn.Row()))
+	}*/
+	h.updateStatus(conn, status, conn.Heartbeat)
+	if err := h.repository.Save(context.Background(), conn); err != nil {
+		log.Fatalln("failed to save connection:", err)
+	}
 }
 
 func (h *ServerboundPacketsHandler) RegisterHandlers() {
@@ -94,4 +110,19 @@ func (h *ServerboundPacketsHandler) RegisterHandlers() {
 		},
 		h.HandleServerboundSlotStatusUpdate,
 	)
+	protocol.RegisterHandler(
+		h.server.Dispatcher(),
+		protocol.ServerboundHeartbeatUID,
+		func() *protocol.ServerboundHeartbeat {
+			return &protocol.ServerboundHeartbeat{}
+		},
+		h.HandleServerboundHeartbeat,
+	)
+}
+
+func (h *ServerboundPacketsHandler) updateStatus(conn *device.Device, status device.Status, handle func(device.Status) bool) {
+	update := handle(status)
+	if update {
+		h.server.StatusHandler().HandleUpdate(parking.NewStatusUpdate(conn.UID(), status, conn.Col(), conn.Row()))
+	}
 }

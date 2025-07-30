@@ -14,7 +14,6 @@ const (
 	ClientboundHandshakeUID                   = 0x81
 	ClientboundAuthenticationResponseUID      = 0x82
 	ClientboundHeartbeatAckUID                = 0x83
-	ClientboundSyncRequestUID                 = 0x84
 )
 
 const Version = 1
