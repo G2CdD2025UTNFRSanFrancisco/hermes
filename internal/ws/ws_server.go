@@ -10,24 +10,26 @@ import (
 )
 
 type WebSocketServer struct {
-	addr       string
-	clients    map[*WebSocketClient]bool
-	register   chan *WebSocketClient
-	unregister chan *WebSocketClient
-	updates    chan *parking.Status
-	wg         *sync.WaitGroup
-	ctx        context.Context
+	addr           string
+	clients        map[*WebSocketClient]bool
+	register       chan *WebSocketClient
+	unregister     chan *WebSocketClient
+	updates        chan *parking.Status
+	updatesHandler *parking.StatusHandler
+	wg             *sync.WaitGroup
+	ctx            context.Context
 }
 
-func NewWebSocketServer(addr string, updatesChan chan *parking.Status, ctx context.Context, wg *sync.WaitGroup) *WebSocketServer {
+func NewWebSocketServer(addr string, updatesHandler *parking.StatusHandler, ctx context.Context, wg *sync.WaitGroup) *WebSocketServer {
 	return &WebSocketServer{
-		addr:       addr,
-		clients:    make(map[*WebSocketClient]bool),
-		register:   make(chan *WebSocketClient),
-		unregister: make(chan *WebSocketClient),
-		updates:    updatesChan,
-		wg:         wg,
-		ctx:        ctx,
+		addr:           addr,
+		clients:        make(map[*WebSocketClient]bool),
+		register:       make(chan *WebSocketClient),
+		unregister:     make(chan *WebSocketClient),
+		updatesHandler: updatesHandler,
+		updates:        updatesHandler.Chan(),
+		wg:             wg,
+		ctx:            ctx,
 	}
 }
 
@@ -52,6 +54,13 @@ func (wss *WebSocketServer) Run() {
 			return
 		case client := <-wss.register:
 			wss.clients[client] = true
+			statuses := wss.updatesHandler.GetAllStatus()
+			go func(client *WebSocketClient, statuses []*parking.Status) {
+				defer func() { recover() }()
+				for _, status := range statuses {
+					client.messages <- status
+				}
+			}(client, statuses)
 		case client := <-wss.unregister:
 			if _, ok := wss.clients[client]; ok {
 				delete(wss.clients, client)

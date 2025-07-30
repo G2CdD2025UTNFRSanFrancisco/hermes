@@ -15,8 +15,7 @@ import (
 func main() {
 	wg := &sync.WaitGroup{}
 	udpServer, ctx, cancel := network.NewServer(":8765", context.Background(), wg)
-	updatesChan := udpServer.StatusHandler().Chan()
-	wsServer := ws.NewWebSocketServer(":5555", updatesChan, ctx, wg)
+	wsServer := ws.NewWebSocketServer(":5555", udpServer.StatusHandler(), ctx, wg)
 	defer func() {
 		cancel()
 		wg.Wait()
