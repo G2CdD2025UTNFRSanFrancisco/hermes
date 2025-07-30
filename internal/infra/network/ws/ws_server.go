@@ -2,7 +2,7 @@ package ws
 
 import (
 	"context"
-	"estacionamiento-backend/internal/logs"
+	"estacionamiento-backend/internal/log"
 	"estacionamiento-backend/internal/parking"
 	"flag"
 	"log/slog"
@@ -32,7 +32,7 @@ func NewWebSocketServer(addr string, updatesHandler *parking.StatusHandler, ctx 
 		updates:        updatesHandler.Chan(),
 		wg:             wg,
 		ctx:            ctx,
-		logger:         logs.Logger.With("component", "ws-server", "addr", addr),
+		logger:         log.Logger.With("component", "ws-server", "addr", addr),
 	}
 }
 

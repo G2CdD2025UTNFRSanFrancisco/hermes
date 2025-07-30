@@ -1,10 +1,10 @@
-package handlers
+package handler
 
 import (
 	"context"
 	"estacionamiento-backend/internal/device"
-	"estacionamiento-backend/internal/logs"
-	"estacionamiento-backend/internal/network"
+	"estacionamiento-backend/internal/infra/network/udp"
+	"estacionamiento-backend/internal/log"
 	"estacionamiento-backend/internal/parking"
 	"estacionamiento-backend/internal/protocol"
 	"net"
@@ -12,11 +12,11 @@ import (
 )
 
 type ServerboundPacketsHandler struct {
-	server     *network.Server
+	server     *udp.Server
 	repository device.Repository
 }
 
-func NewServerboundPacketsHandler(server *network.Server, repository device.Repository) *ServerboundPacketsHandler {
+func NewServerboundPacketsHandler(server *udp.Server, repository device.Repository) *ServerboundPacketsHandler {
 	return &ServerboundPacketsHandler{
 		server:     server,
 		repository: repository,
@@ -27,13 +27,13 @@ func (h *ServerboundPacketsHandler) HandleHandshake(addr *net.UDPAddr, handshake
 	conn := h.server.Devices().Get(addr)
 	now, err := conn.Handshake(handshake.Timestamp)
 	if err != nil {
-		logs.Logger.Error("Handshake failed", "error", err)
+		log.Logger.Error("Handshake failed", "error", err)
 		return
 	}
 	if err := h.server.Devices().Send(addr, &protocol.ClientboundHandshake{
 		Timestamp: now,
 	}); err != nil {
-		logs.Logger.Error("Failed to send handshake to", addr.String(), "error", err)
+		log.Logger.Error("Failed to send handshake to", addr.String(), "error", err)
 	}
 }
 
@@ -42,18 +42,20 @@ func (h *ServerboundPacketsHandler) HandleServerboundAuthenticationRequest(addr 
 	response := protocol.ClientboundAuthenticationResponse{}
 	if err := h.repository.FetchByUID(context.Background(), conn, request.ClientUID); err != nil {
 		response.Result = protocol.FAILURE
+		log.Logger.Error("Failed to fetch device from database", "error", err)
 	}
 	if err := conn.Authenticate(request.ClientUID, request.Token); err != nil {
 		response.Result = protocol.FAILURE
+		log.Logger.Info("Failed to authenticate client", "from", addr.String(), "uid", conn.UID(), "created_at", conn.CreatedAt().Format(time.RFC3339))
 	} else {
 		response.Result = protocol.SUCCESS
+		log.Logger.Info("Client authenticated", "from", addr.String(), "uid", conn.UID(), "created_at", conn.CreatedAt().Format(time.RFC3339))
 	}
 	if err := h.server.Devices().Send(addr, &response); err != nil {
-		logs.Logger.Error("Failed to send packet to", addr.String(), "error", err)
+		log.Logger.Error("Failed to send packet to", addr.String(), "error", err)
 	}
-	logs.Logger.Info("Client authenticated from", addr.String(), "uid", conn.UID(), "created_at", conn.CreatedAt().Format(time.RFC3339))
 	if err := h.repository.Save(context.Background(), conn); err != nil {
-		logs.Logger.Error("Failed to save connection state to", addr.String(), "error", err)
+		log.Logger.Error("Failed to save connection state to", addr.String(), "error", err)
 	}
 }
 
@@ -83,7 +85,7 @@ func (h *ServerboundPacketsHandler) HandleServerboundHeartbeat(addr *net.UDPAddr
 	}*/
 	h.updateStatus(conn, status, conn.Heartbeat)
 	if err := h.repository.Save(context.Background(), conn); err != nil {
-		logs.Logger.Error("Failed to save connection state to", addr.String(), "error", err)
+		log.Logger.Error("Failed to save connection state to", addr.String(), "error", err)
 	}
 }
 

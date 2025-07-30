@@ -1,9 +1,9 @@
-package internal
+package healthcheck
 
 import (
 	"context"
 	"estacionamiento-backend/internal/device"
-	"estacionamiento-backend/internal/logs"
+	"estacionamiento-backend/internal/log"
 	"estacionamiento-backend/internal/parking"
 	"log/slog"
 	"sync"
@@ -26,7 +26,7 @@ func NewHealthChecker(ctx context.Context, wg *sync.WaitGroup, manager device.Ma
 		statusHandler: handler,
 		ctx:           ctx,
 		wg:            wg,
-		logger:        logs.Logger.With("component", "health checker"),
+		logger:        log.Logger.With("component", "health checker"),
 	}
 }
 

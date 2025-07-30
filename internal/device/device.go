@@ -2,7 +2,7 @@ package device
 
 import (
 	"context"
-	"estacionamiento-backend/internal/logs"
+	"estacionamiento-backend/internal/log"
 	"estacionamiento-backend/internal/protocol"
 	"fmt"
 	"golang.org/x/crypto/bcrypt"
@@ -77,8 +77,20 @@ func (c *Device) String() string {
 	return fmt.Sprintf("%s[%d] - [%s] last connection: %s", c.addr, c.stage, c.createdAt.Format(TimestampLayout), c.lastSeen.Format(TimestampLayout))
 }
 
+func (c *Device) SetUID(uid string) {
+	c.uid = uid
+}
+func (c *Device) SetCol(col int) {
+	c.col = col
+}
+func (c *Device) SetRow(row int) {
+	c.row = row
+}
 func (c *Device) SetLastSeen(t time.Time) {
 	c.lastSeen = t
+}
+func (c *Device) SetCreatedAt(t time.Time) {
+	c.createdAt = t
 }
 func (c *Device) SetStage(s Stage) {
 	c.stage = s
@@ -121,7 +133,7 @@ func (c *Device) Handshake(timestamp time.Time) (time.Time, error) {
 		return now, fmt.Errorf("handshake out-stage")
 	}
 	c.SetStage(AUTHENTICATION)
-	logs.Logger.Info("Device handshake",
+	log.Logger.Info("Device handshake",
 		"addr", c.addr.String(),
 		"uid", c.uid,
 		"timestamp", timestamp.Format(TimestampLayout),
@@ -159,7 +171,7 @@ func (c *Device) UpdateStatus(status Status) bool {
 	if status.IsServerbound() {
 		return false
 	}
-	logs.Logger.Info("Updating device's status", "uid", c.uid, "from", c.Status(), "to", status)
+	log.Logger.Info("Updating device's status", "uid", c.uid, "from", c.Status(), "to", status)
 	c.SetStatus(status)
 	c.SetLastSeen(time.Now())
 	return true
