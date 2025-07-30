@@ -5,10 +5,11 @@ import (
 	"errors"
 	"estacionamiento-backend/internal"
 	"estacionamiento-backend/internal/device"
+	"estacionamiento-backend/internal/logs"
 	"estacionamiento-backend/internal/parking"
 	"estacionamiento-backend/internal/protocol"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"log"
+	"log/slog"
 	"net"
 	"sync"
 	"time"
@@ -22,12 +23,13 @@ const (
 )
 
 type Server struct {
-	addr  string
-	conn  *net.UDPConn
-	state ServerState
-	ctx   context.Context
-	wg    *sync.WaitGroup
-	pool  *pgxpool.Pool
+	addr   string
+	conn   *net.UDPConn
+	state  ServerState
+	ctx    context.Context
+	wg     *sync.WaitGroup
+	logger *slog.Logger
+	pool   *pgxpool.Pool
 
 	buf               []byte
 	connectionManager device.Manager
@@ -49,15 +51,17 @@ func NewServer(addr string, ctx context.Context, wg *sync.WaitGroup) (*Server, c
 	server.connectionManager = device.NewDeviceManager(server, server.dispatcher)
 	server.statusHandler = parking.NewStatusHandler()
 	server.healthcheck = internal.NewHealthChecker(ctx, wg, server.connectionManager, server.statusHandler)
+	server.logger = logs.Logger.With("component", "udp-server", "addr", server.addr)
 	return server, ctx, cancel
 }
 
-func (s *Server) ConfigureDatabase(url string) {
+func (s *Server) ConfigureDatabase(url string) error {
 	pool, err := pgxpool.New(context.Background(), url)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	s.pool = pool
+	return nil
 }
 
 func (s *Server) State() ServerState {
@@ -80,11 +84,15 @@ func (s *Server) StatusHandler() *parking.StatusHandler {
 	return s.statusHandler
 }
 
+func (s *Server) Logger() *slog.Logger {
+	return s.logger
+}
+
 func (s *Server) Close() {
 	s.state = Idle
 	s.pool.Close()
 	if err := s.conn.Close(); err != nil {
-		log.Fatalln("Failed to close UDP connection:", err)
+		s.logger.Error("Failed to close UDP connection", "error", err)
 	}
 }
 
@@ -102,11 +110,11 @@ func (s *Server) Start() error {
 	go func() {
 		<-s.ctx.Done()
 		if err := s.conn.Close(); err != nil {
-			log.Fatalln("Failed to close UDP connection:", err)
+			s.logger.Error("Failed to close UDP connection", "error", err)
 		}
 	}()
 
-	log.Printf("Listening on %s", s.addr)
+	s.logger.Info("Listening")
 	go s.healthcheck.Start()
 	return nil
 }
@@ -124,7 +132,7 @@ func (s *Server) Pool() *pgxpool.Pool {
 
 func (s *Server) Listen() {
 	if s.state != Running {
-		log.Fatalln("You can only listen on running server")
+		s.logger.Error("Server is not running")
 		return
 	}
 	for {
@@ -142,7 +150,7 @@ func (s *Server) Listen() {
 				if errors.As(err, &netErr) && netErr.Timeout() {
 					continue
 				}
-				log.Println("Failed to read from socket:", err)
+				s.logger.Warn("Failed to read from UDP", "error", err)
 				continue
 			}
 
@@ -151,11 +159,11 @@ func (s *Server) Listen() {
 			}
 			frame := protocol.Frame(s.buf[:n])
 			if err = frame.Validate(); err != nil {
-				log.Printf("Received from %s invalid frame: %s\n", addr.String(), err)
+				s.logger.Warn("Received invalid frame from", addr.String(), "frame", frame, "error", err)
 				continue
 			}
 			if err = s.connectionManager.HandlePacket(addr, frame); err != nil {
-				log.Printf("Failed to handle packet from %s frame: %s\n", addr.String(), err)
+				s.logger.Warn("Failed to handle packet from", addr.String(), "frame", frame, "error", err)
 			}
 		}
 	}

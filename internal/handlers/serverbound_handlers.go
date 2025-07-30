@@ -3,10 +3,10 @@ package handlers
 import (
 	"context"
 	"estacionamiento-backend/internal/device"
+	"estacionamiento-backend/internal/logs"
 	"estacionamiento-backend/internal/network"
 	"estacionamiento-backend/internal/parking"
 	"estacionamiento-backend/internal/protocol"
-	"log"
 	"net"
 	"time"
 )
@@ -27,13 +27,13 @@ func (h *ServerboundPacketsHandler) HandleHandshake(addr *net.UDPAddr, handshake
 	conn := h.server.Devices().Get(addr)
 	now, err := conn.Handshake(handshake.Timestamp)
 	if err != nil {
-		log.Printf("handshake error: %v", err)
+		logs.Logger.Error("Handshake failed", "error", err)
 		return
 	}
 	if err := h.server.Devices().Send(addr, &protocol.ClientboundHandshake{
 		Timestamp: now,
 	}); err != nil {
-		log.Println("failed to send handshake to", addr.String())
+		logs.Logger.Error("Failed to send handshake to", addr.String(), "error", err)
 	}
 }
 
@@ -49,11 +49,11 @@ func (h *ServerboundPacketsHandler) HandleServerboundAuthenticationRequest(addr 
 		response.Result = protocol.SUCCESS
 	}
 	if err := h.server.Devices().Send(addr, &response); err != nil {
-		log.Println("failed to send packet to", addr.String())
+		logs.Logger.Error("Failed to send packet to", addr.String(), "error", err)
 	}
-	log.Printf("Hi %s! Connecting from %s since %s", conn.UID(), addr.String(), conn.CreatedAt().Format(time.RFC3339))
+	logs.Logger.Info("Client authenticated from", addr.String(), "uid", conn.UID(), "created_at", conn.CreatedAt().Format(time.RFC3339))
 	if err := h.repository.Save(context.Background(), conn); err != nil {
-		log.Fatalln("failed to save connection:", err)
+		logs.Logger.Error("Failed to save connection state to", addr.String(), "error", err)
 	}
 }
 
@@ -83,7 +83,7 @@ func (h *ServerboundPacketsHandler) HandleServerboundHeartbeat(addr *net.UDPAddr
 	}*/
 	h.updateStatus(conn, status, conn.Heartbeat)
 	if err := h.repository.Save(context.Background(), conn); err != nil {
-		log.Fatalln("failed to save connection:", err)
+		logs.Logger.Error("Failed to save connection state to", addr.String(), "error", err)
 	}
 }
 

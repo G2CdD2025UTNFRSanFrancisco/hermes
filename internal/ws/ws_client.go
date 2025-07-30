@@ -45,7 +45,7 @@ func (wsc *WebSocketClient) read() {
 		_, _, err := wsc.conn.ReadMessage()
 		if err != nil {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseNormalClosure) {
-				log.Printf("error: %v", err)
+				wsc.server.logger.Warn("unexpected client error", "error", err)
 			}
 			break
 		}
@@ -92,7 +92,7 @@ func (wsc *WebSocketClient) write() {
 func (wsc *WebSocketClient) close() {
 	wsc.closeOnce.Do(func() {
 		if err := wsc.conn.Close(); err != nil {
-			log.Println("unexpected error closing client: ", err)
+			wsc.server.logger.Warn("error closing client", "error", err)
 		}
 		wsc.server.unregister <- wsc
 	})

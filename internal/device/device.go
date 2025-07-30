@@ -2,10 +2,10 @@ package device
 
 import (
 	"context"
+	"estacionamiento-backend/internal/logs"
 	"estacionamiento-backend/internal/protocol"
 	"fmt"
 	"golang.org/x/crypto/bcrypt"
-	"log"
 	"net"
 	"time"
 )
@@ -121,8 +121,12 @@ func (c *Device) Handshake(timestamp time.Time) (time.Time, error) {
 		return now, fmt.Errorf("handshake out-stage")
 	}
 	c.SetStage(AUTHENTICATION)
-	ping := now.Unix() - timestamp.Unix()
-	log.Printf("Handshake from %s [%s] at %s (%dms)", c.addr.String(), c.uid, timestamp.Format(TimestampLayout), ping)
+	logs.Logger.Info("Device handshake",
+		"addr", c.addr.String(),
+		"uid", c.uid,
+		"timestamp", timestamp.Format(TimestampLayout),
+		"ping_ms", now.Unix()-timestamp.Unix(),
+	)
 	return now, nil
 }
 
@@ -155,9 +159,9 @@ func (c *Device) UpdateStatus(status Status) bool {
 	if status.IsServerbound() {
 		return false
 	}
+	logs.Logger.Info("Updating device's status", "uid", c.uid, "from", c.Status(), "to", status)
 	c.SetStatus(status)
 	c.SetLastSeen(time.Now())
-	log.Printf("Switching %s status from %d to %d", c.UID(), c.Status(), status)
 	return true
 }
 

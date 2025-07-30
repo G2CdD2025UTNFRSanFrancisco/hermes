@@ -2,9 +2,10 @@ package ws
 
 import (
 	"context"
+	"estacionamiento-backend/internal/logs"
 	"estacionamiento-backend/internal/parking"
 	"flag"
-	"log"
+	"log/slog"
 	"net/http"
 	"sync"
 )
@@ -18,6 +19,7 @@ type WebSocketServer struct {
 	updatesHandler *parking.StatusHandler
 	wg             *sync.WaitGroup
 	ctx            context.Context
+	logger         *slog.Logger
 }
 
 func NewWebSocketServer(addr string, updatesHandler *parking.StatusHandler, ctx context.Context, wg *sync.WaitGroup) *WebSocketServer {
@@ -30,6 +32,7 @@ func NewWebSocketServer(addr string, updatesHandler *parking.StatusHandler, ctx 
 		updates:        updatesHandler.Chan(),
 		wg:             wg,
 		ctx:            ctx,
+		logger:         logs.Logger.With("component", "ws-server", "addr", addr),
 	}
 }
 
@@ -39,7 +42,7 @@ func (wss *WebSocketServer) Start() {
 	http.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
 		serveWebSocket(wss, w, r)
 	})
-	log.Println("http server listening at", *addr)
+	wss.logger.Info("Server listening")
 	if err := http.ListenAndServe(*addr, nil); err != nil {
 		return
 	}

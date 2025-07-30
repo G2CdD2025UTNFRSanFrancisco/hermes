@@ -3,8 +3,9 @@ package internal
 import (
 	"context"
 	"estacionamiento-backend/internal/device"
+	"estacionamiento-backend/internal/logs"
 	"estacionamiento-backend/internal/parking"
-	"log"
+	"log/slog"
 	"sync"
 	"time"
 )
@@ -15,6 +16,7 @@ type HealthChecker struct {
 	ticker        *time.Ticker
 	manager       device.Manager
 	statusHandler *parking.StatusHandler
+	logger        *slog.Logger
 }
 
 func NewHealthChecker(ctx context.Context, wg *sync.WaitGroup, manager device.Manager, handler *parking.StatusHandler) *HealthChecker {
@@ -24,6 +26,7 @@ func NewHealthChecker(ctx context.Context, wg *sync.WaitGroup, manager device.Ma
 		statusHandler: handler,
 		ctx:           ctx,
 		wg:            wg,
+		logger:        logs.Logger.With("component", "health checker"),
 	}
 }
 
@@ -39,7 +42,11 @@ func (h *HealthChecker) Start() {
 			for _, dvc := range devices {
 				// Si un dispositivo no se comunica con el servidor en 30 segundos, sera marcado como OFFLINE.
 				if time.Since(dvc.LastSeen()) > time.Second*30 && dvc.Status() != device.OFFLINE {
-					log.Printf("Device %s is offline", dvc.String())
+					h.logger.Warn("Device heartbeat failed",
+						"uid", dvc.UID(),
+						"last_seen", dvc.LastSeen().Format("2006-01-02 15:04:05 MST"),
+						"time_off", time.Since(dvc.LastSeen()).Round(time.Second).String(),
+					)
 					dvc.SetStatus(device.OFFLINE)
 					h.statusHandler.HandleUpdate(parking.NewStatusUpdate(
 						dvc.UID(),

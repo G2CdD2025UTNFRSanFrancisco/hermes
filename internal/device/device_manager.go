@@ -1,8 +1,8 @@
 package device
 
 import (
+	"estacionamiento-backend/internal/logs"
 	"estacionamiento-backend/internal/protocol"
-	"log"
 	"maps"
 	"net"
 	"slices"
@@ -65,10 +65,10 @@ func (m *ManagerImpl) HandlePacket(addr *net.UDPAddr, frame protocol.Frame) erro
 		m.devices[addr.String()] = conn
 	}
 	conn.SetLastSeen(time.Now())
-	log.Printf("New message from %s.", conn.String())
-	log.Printf("Frame: %s", frame.String())
+	logs.Logger.Debug("New message received", "addr", addr.String(), "device", conn.UID())
+	logs.Logger.Debug("Frame received", "frame", frame.String())
 	if err := m.dispatcher.Dispatch(addr, frame); err != nil {
-		log.Println(err)
+		logs.Logger.Error("Failed to dispatch packet", "error", err)
 	}
 	return nil
 }
