@@ -109,35 +109,6 @@ CREATE TABLE devices_status_history (
 
 ---
 
-## 📅 Estructura del proyecto
-
-```
-/cmd/server/           → punto de entrada del servidor UDP
-/internal/
-  network/                 → servidor UDP, lector/escritor de paquetes
-  ws/                  → servidor WebSocket y broadcaster
-  device/              → DeviceManager, lógica de conexión y estado
-  db/                  → repositorios de acceso a la base de datos
-  protocol/            → definición de packets y serialización binaria
-/migrations/           → archivos SQL para la base de datos
-```
-
----
-
-## 🚀 Ejecutar el servidor
-
-```bash
-go run ./cmd/server
-```
-
-Requiere variables de entorno:
-
-* `DB_DSN`: cadena de conexión PostgreSQL
-* `UDP_PORT`: puerto de escucha UDP
-* `WS_PORT`: puerto para el servidor WebSocket
-
----
-
 ## 🛠️ Tecnologías utilizadas
 
 * `Go >= 1.21`
@@ -146,14 +117,6 @@ Requiere variables de entorno:
 * `github.com/jackc/pgx/v5` para acceso a PostgreSQL
 * `golang-migrate/migrate` para migraciones
 * `gorilla/websocket` para comunicación en tiempo real con el frontend
----
-
-## 📚 Futuras mejoras
-
-* [ ] Interfaz web de administración
-* [ ] Dashboard con gráficas y KPIs
-* [ ] Monitoreo y métricas en tiempo real
-
 ---
 
 ## © Créditos
