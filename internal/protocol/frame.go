@@ -41,8 +41,8 @@ func (f *Frame) Version() byte {
 	return (*f)[1]
 }
 
-func (f *Frame) Size() uint16 {
-	return binary.BigEndian.Uint16((*f)[2:])
+func (f *Frame) Size() int16 {
+	return int16(binary.BigEndian.Uint16((*f)[2:]))
 }
 
 func (f *Frame) Payload() []byte {
