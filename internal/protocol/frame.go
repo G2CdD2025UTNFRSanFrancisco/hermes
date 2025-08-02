@@ -78,14 +78,14 @@ func (f *FrameReader) ReadString() (string, error) {
 	return str, nil
 }
 
-func (f *FrameReader) ReadUint16() (uint16, error) {
+func (f *FrameReader) ReadInt16() (int16, error) {
 	payload := f.frame.Payload()
 	if int(f.offset)+2 > len(payload) {
 		return 0, fmt.Errorf("truncated uint16")
 	}
 	n := binary.BigEndian.Uint16(payload[f.offset:])
 	f.offset += 2
-	return n, nil
+	return int16(n), nil
 }
 
 func (f *FrameReader) ReadByte() (byte, error) {
@@ -98,14 +98,14 @@ func (f *FrameReader) ReadByte() (byte, error) {
 	return b, nil
 }
 
-func (f *FrameReader) ReadUint64() (uint64, error) {
+func (f *FrameReader) ReadInt64() (int64, error) {
 	payload := f.frame.Payload()
 	if int(f.offset)+8 > len(payload) {
 		return 0, fmt.Errorf("truncated uint64")
 	}
 	n := binary.BigEndian.Uint64(payload[f.offset:])
 	f.offset += 8
-	return n, nil
+	return int64(n), nil
 }
 
 type FrameWriter struct {
@@ -134,12 +134,12 @@ func (fw *FrameWriter) WriteString(s string) error {
 	return nil
 }
 
-func (fw *FrameWriter) WriteUint16(n uint16) error {
+func (fw *FrameWriter) WriteInt16(n int16) error {
 	if len(fw.payload)+2 > MaxPayloadSize {
 		return fmt.Errorf("max frame size exceeded")
 	}
 	var buf [2]byte
-	binary.BigEndian.PutUint16(buf[:], n)
+	binary.BigEndian.PutUint16(buf[:], uint16(n))
 	fw.payload = append(fw.payload, buf[:]...)
 	return nil
 }
@@ -152,12 +152,12 @@ func (fw *FrameWriter) WriteByte(b byte) error {
 	return nil
 }
 
-func (fw *FrameWriter) WriteUint64(n uint64) error {
+func (fw *FrameWriter) WriteInt64(n int64) error {
 	if len(fw.payload)+8 > MaxPayloadSize {
 		return fmt.Errorf("max frame size exceeded")
 	}
 	var buf [8]byte
-	binary.BigEndian.PutUint64(buf[:], n)
+	binary.BigEndian.PutUint64(buf[:], uint64(n))
 	fw.payload = append(fw.payload, buf[:]...)
 	return nil
 }

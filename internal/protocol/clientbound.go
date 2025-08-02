@@ -12,7 +12,7 @@ func (c *ClientboundHandshake) UID() byte {
 
 func (c *ClientboundHandshake) Encode() (frame Frame, err error) {
 	writer := NewFrameWriter().UID(c.UID())
-	if err := writer.WriteUint64(uint64(c.Timestamp.UnixNano())); err != nil {
+	if err := writer.WriteInt64(c.Timestamp.UnixNano()); err != nil {
 		return nil, err
 	}
 	frame, err = writer.Write()
@@ -24,11 +24,11 @@ func (c *ClientboundHandshake) Encode() (frame Frame, err error) {
 
 func (c *ClientboundHandshake) Decode(frame Frame) error {
 	reader := NewFrameReader(frame)
-	timestamp, err := reader.ReadUint64()
+	timestamp, err := reader.ReadInt64()
 	if err != nil {
 		return err
 	}
-	c.Timestamp = time.Unix(0, int64(timestamp))
+	c.Timestamp = time.Unix(0, timestamp)
 	return nil
 }
 
@@ -79,7 +79,7 @@ func (c *ClientboundHeartbeatAck) UID() byte {
 
 func (c *ClientboundHeartbeatAck) Encode() (Frame, error) {
 	writer := NewFrameWriter().UID(c.UID())
-	if err := writer.WriteByte(byte(c.Timestamp.UnixNano())); err != nil {
+	if err := writer.WriteInt64(c.Timestamp.UnixNano()); err != nil {
 		return nil, err
 	}
 	return writer.Write()
@@ -87,10 +87,10 @@ func (c *ClientboundHeartbeatAck) Encode() (Frame, error) {
 
 func (c *ClientboundHeartbeatAck) Decode(frame Frame) error {
 	reader := NewFrameReader(frame)
-	timestamp, err := reader.ReadUint64()
+	timestamp, err := reader.ReadInt64()
 	if err != nil {
 		return err
 	}
-	c.Timestamp = time.Unix(0, int64(timestamp))
+	c.Timestamp = time.Unix(0, timestamp)
 	return nil
 }

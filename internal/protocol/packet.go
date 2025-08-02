@@ -16,7 +16,7 @@ const (
 	ClientboundHeartbeatAckUID                = 0x83
 )
 
-const Version = 1
+const Version byte = 1
 
 type Packet interface {
 	UID() byte
