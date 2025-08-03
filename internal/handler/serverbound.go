@@ -40,23 +40,27 @@ func (h *ServerboundPacketsHandler) HandleHandshake(addr *net.UDPAddr, handshake
 func (h *ServerboundPacketsHandler) HandleServerboundAuthenticationRequest(addr *net.UDPAddr, request *protocol.ServerboundAuthenticationRequest) {
 	conn := h.server.Devices().Get(addr)
 	response := protocol.ClientboundAuthenticationResponse{}
+	defer func() {
+		if err := h.server.Devices().Send(addr, &response); err != nil {
+			log.Logger.Error("Failed to send packet to", addr.String(), "error", err)
+		}
+		if err := h.repository.Save(context.Background(), conn); err != nil {
+			log.Logger.Error("Failed to save connection state to", addr.String(), "error", err)
+		}
+	}()
+
 	if err := h.repository.FetchByUID(context.Background(), conn, request.ClientUID); err != nil {
 		response.Result = protocol.FAILURE
 		log.Logger.Error("Failed to fetch device from database", "error", err)
+		return
 	}
 	if err := conn.Authenticate(request.ClientUID, request.Token); err != nil {
 		response.Result = protocol.FAILURE
 		log.Logger.Info("Failed to authenticate client", "from", addr.String(), "uid", conn.UID(), "created_at", conn.CreatedAt().Format(time.RFC3339))
-	} else {
-		response.Result = protocol.SUCCESS
-		log.Logger.Info("Client authenticated", "from", addr.String(), "uid", conn.UID(), "created_at", conn.CreatedAt().Format(time.RFC3339))
+		return
 	}
-	if err := h.server.Devices().Send(addr, &response); err != nil {
-		log.Logger.Error("Failed to send packet to", addr.String(), "error", err)
-	}
-	if err := h.repository.Save(context.Background(), conn); err != nil {
-		log.Logger.Error("Failed to save connection state to", addr.String(), "error", err)
-	}
+	response.Result = protocol.SUCCESS
+	log.Logger.Info("Client authenticated", "from", addr.String(), "uid", conn.UID(), "created_at", conn.CreatedAt().Format(time.RFC3339))
 }
 
 func (h *ServerboundPacketsHandler) HandleServerboundSlotStatusUpdate(addr *net.UDPAddr, update *protocol.ServerboundSlotStatusUpdate) {
