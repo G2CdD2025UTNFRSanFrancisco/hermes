@@ -2,20 +2,23 @@ package main
 
 import (
 	"context"
+	"estacionamiento-backend/internal/config"
 	"estacionamiento-backend/internal/handler"
 	"estacionamiento-backend/internal/infra/device"
 	"estacionamiento-backend/internal/infra/network/udp"
 	"estacionamiento-backend/internal/infra/network/ws"
 	"estacionamiento-backend/internal/log"
+	"fmt"
 	"os"
 	"os/signal"
 	"sync"
 )
 
 func main() {
+	cfg := config.LoadConfig()
 	wg := &sync.WaitGroup{}
-	udpServer, ctx, cancel := udp.NewServer(":8765", context.Background(), wg)
-	wsServer := ws.NewWebSocketServer(":5555", udpServer.StatusHandler(), ctx, wg)
+	udpServer, ctx, cancel := udp.NewServer(fmt.Sprintf(":%s", cfg.UDPPort), context.Background(), wg)
+	wsServer := ws.NewWebSocketServer(fmt.Sprintf(":%s", cfg.HttpPort), udpServer.StatusHandler(), ctx, wg)
 	defer func() {
 		cancel()
 		wg.Wait()
@@ -27,7 +30,7 @@ func main() {
 		return
 	}
 
-	if err := udpServer.ConfigureDatabase("postgres://root:root@localhost/estacionamiento?sslmode=disable"); err != nil {
+	if err := udpServer.ConfigureDatabase(fmt.Sprintf("postgres://%s?sslmode=disable", cfg.GetDBAddr())); err != nil {
 		log.Logger.Error("Failed to configure database", "error", err)
 	}
 	log.Logger.Info("Database connection established")
