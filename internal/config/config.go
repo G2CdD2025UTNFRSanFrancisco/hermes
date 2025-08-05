@@ -46,8 +46,8 @@ func LoadConfig() *Config {
 		}
 		config = &Config{
 			AppEnv:     env,
-			UDPPort:    getEnv("UDP_PORT", ":8765"),
-			HttpPort:   getEnv("HTTP_PORT", ":5555"),
+			UDPPort:    getEnv("UDP_PORT", "8765"),
+			HttpPort:   getEnv("HTTP_PORT", "5555"),
 			DBUsername: getEnv("DB_USERNAME", "root"),
 			DBPassword: getEnv("DB_PASSWORD", "root"),
 			DBHost:     getEnv("DB_HOST", "localhost"),
