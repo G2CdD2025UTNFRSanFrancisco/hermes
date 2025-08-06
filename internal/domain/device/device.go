@@ -1,30 +1,12 @@
-package device
+package domain
 
 import (
-	"context"
 	"estacionamiento-backend/internal/log"
-	"estacionamiento-backend/internal/protocol"
 	"fmt"
 	"golang.org/x/crypto/bcrypt"
 	"net"
 	"time"
 )
-
-type Manager interface {
-	Add(c *Device)
-	Remove(c *Device)
-	Get(addr *net.UDPAddr) *Device
-	GetAll() []*Device
-	HandlePacket(addr *net.UDPAddr, frame protocol.Frame) error
-	Broadcast(packet protocol.Packet) int
-	Send(addr *net.UDPAddr, packet protocol.Packet) error
-}
-
-type Repository interface {
-	FetchByUID(context.Context, *Device, string) error
-	Create(context.Context, *Device) error
-	Save(context.Context, *Device) error
-}
 
 type Stage byte
 
@@ -65,7 +47,7 @@ type Device struct {
 	secret    string
 }
 
-func NewDevice(addr *net.UDPAddr) *Device {
+func NewDevice(addr *net.UDPAddr) Client {
 	return &Device{
 		addr:   addr,
 		stage:  HANDSHAKE,

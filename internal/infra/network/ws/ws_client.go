@@ -2,7 +2,7 @@ package ws
 
 import (
 	"encoding/json"
-	"estacionamiento-backend/internal/parking"
+	"estacionamiento-backend/internal/app/parking"
 	"github.com/gorilla/websocket"
 	"log"
 	"net/http"
@@ -25,7 +25,7 @@ var upgrader = websocket.Upgrader{
 
 type WebSocketClient struct {
 	conn      *websocket.Conn
-	messages  chan *parking.Status
+	messages  chan *app.Status
 	server    *WebSocketServer
 	closeOnce sync.Once
 }
@@ -105,7 +105,7 @@ func serveWebSocket(server *WebSocketServer, w http.ResponseWriter, r *http.Requ
 	}
 	client := &WebSocketClient{
 		conn:     conn,
-		messages: make(chan *parking.Status),
+		messages: make(chan *app.Status),
 		server:   server,
 	}
 	server.register <- client

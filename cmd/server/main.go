@@ -2,8 +2,8 @@ package main
 
 import (
 	"context"
+	"estacionamiento-backend/internal/app/device"
 	"estacionamiento-backend/internal/config"
-	"estacionamiento-backend/internal/handler"
 	"estacionamiento-backend/internal/infra/device"
 	"estacionamiento-backend/internal/infra/network/udp"
 	"estacionamiento-backend/internal/infra/network/ws"
@@ -40,7 +40,12 @@ func main() {
 	go wsServer.Run()
 	log.Logger.Info("WebSocket Server Listening")
 
-	sbh := handler.NewServerboundPacketsHandler(udpServer, device.NewRepositoryImpl(udpServer.Pool()))
+	sbh := app.NewServerboundPacketsHandler(
+		udpServer.Devices(),
+		udpServer.StatusHandler(),
+		udpServer.Dispatcher(),
+		device.NewRepositoryImpl(udpServer.Pool()),
+	)
 	sbh.RegisterHandlers()
 	log.Logger.Info("Packet handlers registered")
 

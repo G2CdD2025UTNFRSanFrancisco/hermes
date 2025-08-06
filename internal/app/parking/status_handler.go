@@ -1,7 +1,7 @@
-package parking
+package app
 
 import (
-	"estacionamiento-backend/internal/device"
+	"estacionamiento-backend/internal/domain/device"
 	"maps"
 	"slices"
 )
@@ -9,17 +9,17 @@ import (
 type Status struct {
 	Col    int           `json:"col"`
 	Row    int           `json:"row"`
-	Status device.Status `json:"status"`
+	Status domain.Status `json:"status"`
 }
 
 type StatusUpdate struct {
 	device string
-	status device.Status
+	status domain.Status
 	col    int
 	row    int
 }
 
-func NewStatusUpdate(device string, status device.Status, col int, row int) *StatusUpdate {
+func NewStatusUpdate(device string, status domain.Status, col int, row int) *StatusUpdate {
 	return &StatusUpdate{
 		device: device,
 		status: status,

@@ -1,21 +1,22 @@
-package device
+package app
 
 import (
+	"estacionamiento-backend/internal/domain/device"
+	protocol "estacionamiento-backend/internal/domain/protocol"
 	"estacionamiento-backend/internal/log"
-	"estacionamiento-backend/internal/protocol"
 	"maps"
 	"net"
 	"slices"
 	"time"
 )
 
-type ManagerImpl struct {
-	devices    map[string]*Device
+type DeviceManagerImpl struct {
+	devices    map[string]domain.Client
 	sender     protocol.FrameSender
 	dispatcher *protocol.Dispatcher
 }
 
-func (m *ManagerImpl) Send(addr *net.UDPAddr, packet protocol.Packet) error {
+func (m *DeviceManagerImpl) Send(addr *net.UDPAddr, packet protocol.Packet) error {
 	frame, err := packet.Encode()
 	if err != nil {
 		return err
@@ -27,11 +28,11 @@ func (m *ManagerImpl) Send(addr *net.UDPAddr, packet protocol.Packet) error {
 	return nil
 }
 
-func (m *ManagerImpl) GetAll() []*Device {
+func (m *DeviceManagerImpl) GetAll() []domain.Client {
 	return slices.Collect(maps.Values(m.devices))
 }
 
-func (m *ManagerImpl) Get(addr *net.UDPAddr) *Device {
+func (m *DeviceManagerImpl) Get(addr *net.UDPAddr) domain.Client {
 	conn, ok := m.devices[addr.String()]
 	if ok {
 		return conn
@@ -39,15 +40,15 @@ func (m *ManagerImpl) Get(addr *net.UDPAddr) *Device {
 	return nil
 }
 
-func (m *ManagerImpl) Add(c *Device) {
+func (m *DeviceManagerImpl) Add(c domain.Client) {
 	m.devices[c.Addr().String()] = c
 }
 
-func (m *ManagerImpl) Remove(c *Device) {
+func (m *DeviceManagerImpl) Remove(c domain.Client) {
 	delete(m.devices, c.Addr().String())
 }
 
-func (m *ManagerImpl) Broadcast(packet protocol.Packet) int {
+func (m *DeviceManagerImpl) Broadcast(packet protocol.Packet) int {
 	clients := 0
 	for _, conn := range m.devices {
 		if err := m.Send(conn.Addr(), packet); err != nil {
@@ -58,10 +59,10 @@ func (m *ManagerImpl) Broadcast(packet protocol.Packet) int {
 	return clients
 }
 
-func (m *ManagerImpl) HandlePacket(addr *net.UDPAddr, frame protocol.Frame) error {
+func (m *DeviceManagerImpl) HandlePacket(addr *net.UDPAddr, frame protocol.Frame) error {
 	conn, ok := m.devices[addr.String()]
 	if !ok {
-		conn = NewDevice(addr)
+		conn = domain.NewDevice(addr)
 		m.devices[addr.String()] = conn
 	}
 	conn.SetLastSeen(time.Now())
@@ -73,9 +74,9 @@ func (m *ManagerImpl) HandlePacket(addr *net.UDPAddr, frame protocol.Frame) erro
 	return nil
 }
 
-func NewDeviceManager(sender protocol.FrameSender, dispatcher *protocol.Dispatcher) Manager {
-	return &ManagerImpl{
-		devices:    make(map[string]*Device),
+func NewDeviceManager(sender protocol.FrameSender, dispatcher *protocol.Dispatcher) domain.DeviceManager {
+	return &DeviceManagerImpl{
+		devices:    make(map[string]domain.Client),
 		sender:     sender,
 		dispatcher: dispatcher,
 	}

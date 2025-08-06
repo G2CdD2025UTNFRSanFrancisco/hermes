@@ -3,11 +3,11 @@ package udp
 import (
 	"context"
 	"errors"
-	"estacionamiento-backend/internal/device"
-	"estacionamiento-backend/internal/healthcheck"
+	"estacionamiento-backend/internal/app/device"
+	parking "estacionamiento-backend/internal/app/parking"
+	device "estacionamiento-backend/internal/domain/device"
+	protocol "estacionamiento-backend/internal/domain/protocol"
 	"estacionamiento-backend/internal/log"
-	"estacionamiento-backend/internal/parking"
-	"estacionamiento-backend/internal/protocol"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"log/slog"
 	"net"
@@ -32,10 +32,10 @@ type Server struct {
 	pool   *pgxpool.Pool
 
 	buf               []byte
-	connectionManager device.Manager
+	connectionManager device.DeviceManager
 	statusHandler     *parking.StatusHandler
 	dispatcher        *protocol.Dispatcher
-	healthcheck       *healthcheck.HealthChecker
+	healthcheck       *app.HealthChecker
 }
 
 func NewServer(addr string, ctx context.Context, wg *sync.WaitGroup) (*Server, context.Context, context.CancelFunc) {
@@ -48,9 +48,9 @@ func NewServer(addr string, ctx context.Context, wg *sync.WaitGroup) (*Server, c
 		buf:   make([]byte, protocol.MaxFrameSize),
 	}
 	server.dispatcher = protocol.NewDispatcher()
-	server.connectionManager = device.NewDeviceManager(server, server.dispatcher)
+	server.connectionManager = app.NewDeviceManager(server, server.dispatcher)
 	server.statusHandler = parking.NewStatusHandler()
-	server.healthcheck = healthcheck.NewHealthChecker(ctx, wg, server.connectionManager, server.statusHandler)
+	server.healthcheck = app.NewHealthChecker(ctx, wg, server.connectionManager, server.statusHandler)
 	server.logger = log.Logger.With("component", "udp-server", "addr", server.addr)
 	return server, ctx, cancel
 }
@@ -72,7 +72,7 @@ func (s *Server) Addr() string {
 	return s.addr
 }
 
-func (s *Server) Devices() device.Manager {
+func (s *Server) Devices() device.DeviceManager {
 	return s.connectionManager
 }
 

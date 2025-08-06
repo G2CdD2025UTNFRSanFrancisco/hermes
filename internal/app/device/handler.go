@@ -1,36 +1,44 @@
-package handler
+package app
 
 import (
 	"context"
-	"estacionamiento-backend/internal/device"
-	"estacionamiento-backend/internal/infra/network/udp"
+	"estacionamiento-backend/internal/app/parking"
+	"estacionamiento-backend/internal/domain/device"
+	protocol "estacionamiento-backend/internal/domain/protocol"
 	"estacionamiento-backend/internal/log"
-	"estacionamiento-backend/internal/parking"
-	"estacionamiento-backend/internal/protocol"
 	"net"
 	"time"
 )
 
 type ServerboundPacketsHandler struct {
-	server     *udp.Server
-	repository device.Repository
+	deviceManager domain.DeviceManager
+	dispatcher    *protocol.Dispatcher
+	repository    domain.DeviceRepository
+	statusHandler *app.StatusHandler
 }
 
-func NewServerboundPacketsHandler(server *udp.Server, repository device.Repository) *ServerboundPacketsHandler {
+func NewServerboundPacketsHandler(
+	deviceManager domain.DeviceManager,
+	statusHandler *app.StatusHandler,
+	dispatcher *protocol.Dispatcher,
+	repository domain.DeviceRepository,
+) *ServerboundPacketsHandler {
 	return &ServerboundPacketsHandler{
-		server:     server,
-		repository: repository,
+		deviceManager: deviceManager,
+		statusHandler: statusHandler,
+		dispatcher:    dispatcher,
+		repository:    repository,
 	}
 }
 
 func (h *ServerboundPacketsHandler) HandleHandshake(addr *net.UDPAddr, handshake *protocol.ServerboundHandshake) {
-	conn := h.server.Devices().Get(addr)
+	conn := h.deviceManager.Get(addr)
 	now, err := conn.Handshake(handshake.Timestamp)
 	if err != nil {
 		log.Logger.Error("Handshake failed", "error", err)
 		return
 	}
-	if err := h.server.Devices().Send(addr, &protocol.ClientboundHandshake{
+	if err := h.deviceManager.Send(addr, &protocol.ClientboundHandshake{
 		Timestamp: now,
 	}); err != nil {
 		log.Logger.Error("Failed to send handshake to", addr.String(), "error", err)
@@ -38,10 +46,10 @@ func (h *ServerboundPacketsHandler) HandleHandshake(addr *net.UDPAddr, handshake
 }
 
 func (h *ServerboundPacketsHandler) HandleServerboundAuthenticationRequest(addr *net.UDPAddr, request *protocol.ServerboundAuthenticationRequest) {
-	conn := h.server.Devices().Get(addr)
+	conn := h.deviceManager.Get(addr)
 	response := protocol.ClientboundAuthenticationResponse{}
 	defer func() {
-		if err := h.server.Devices().Send(addr, &response); err != nil {
+		if err := h.deviceManager.Send(addr, &response); err != nil {
 			log.Logger.Error("Failed to send packet to", addr.String(), "error", err)
 		}
 		if err := h.repository.Save(context.Background(), conn); err != nil {
@@ -64,29 +72,23 @@ func (h *ServerboundPacketsHandler) HandleServerboundAuthenticationRequest(addr 
 }
 
 func (h *ServerboundPacketsHandler) HandleServerboundSlotStatusUpdate(addr *net.UDPAddr, update *protocol.ServerboundSlotStatusUpdate) {
-	conn := h.server.Devices().Get(addr)
-	if conn.Stage() != device.READY {
+	conn := h.deviceManager.Get(addr)
+	if conn.Stage() != domain.READY {
 		return
 	}
-	status := device.Status(update.Status)
+	status := domain.Status(update.Status)
 	if !status.Valid() {
 		return
 	}
 	h.updateStatus(conn, status, conn.UpdateStatus)
-	// conn.SetStatus(status)
-	// h.server.StatusHandler().HandleUpdate(parking.NewStatusUpdate(conn.UID(), status, conn.Col(), conn.Row()))
 }
 
 func (h *ServerboundPacketsHandler) HandleServerboundHeartbeat(addr *net.UDPAddr, heartbeat *protocol.ServerboundHeartbeat) {
-	conn := h.server.Devices().Get(addr)
-	status := device.Status(heartbeat.Status)
+	conn := h.deviceManager.Get(addr)
+	status := domain.Status(heartbeat.Status)
 	if !status.Valid() {
 		return
 	}
-	/*update := conn.Heartbeat(status)
-	if update {
-		h.server.StatusHandler().HandleUpdate(parking.NewStatusUpdate(conn.UID(), status, conn.Col(), conn.Row()))
-	}*/
 	h.updateStatus(conn, status, conn.Heartbeat)
 	if err := h.repository.Save(context.Background(), conn); err != nil {
 		log.Logger.Error("Failed to save connection state to", addr.String(), "error", err)
@@ -95,13 +97,13 @@ func (h *ServerboundPacketsHandler) HandleServerboundHeartbeat(addr *net.UDPAddr
 
 func (h *ServerboundPacketsHandler) RegisterHandlers() {
 	protocol.RegisterHandler(
-		h.server.Dispatcher(),
+		h.dispatcher,
 		protocol.ServerboundHandshakeUID,
 		func() *protocol.ServerboundHandshake { return &protocol.ServerboundHandshake{} },
 		h.HandleHandshake,
 	)
 	protocol.RegisterHandler(
-		h.server.Dispatcher(),
+		h.dispatcher,
 		protocol.ServerboundAuthenticationRequestUID,
 		func() *protocol.ServerboundAuthenticationRequest {
 			return &protocol.ServerboundAuthenticationRequest{}
@@ -109,7 +111,7 @@ func (h *ServerboundPacketsHandler) RegisterHandlers() {
 		h.HandleServerboundAuthenticationRequest,
 	)
 	protocol.RegisterHandler(
-		h.server.Dispatcher(),
+		h.dispatcher,
 		protocol.ServerboundSlotStatusUpdateUID,
 		func() *protocol.ServerboundSlotStatusUpdate {
 			return &protocol.ServerboundSlotStatusUpdate{}
@@ -117,7 +119,7 @@ func (h *ServerboundPacketsHandler) RegisterHandlers() {
 		h.HandleServerboundSlotStatusUpdate,
 	)
 	protocol.RegisterHandler(
-		h.server.Dispatcher(),
+		h.dispatcher,
 		protocol.ServerboundHeartbeatUID,
 		func() *protocol.ServerboundHeartbeat {
 			return &protocol.ServerboundHeartbeat{}
@@ -126,9 +128,9 @@ func (h *ServerboundPacketsHandler) RegisterHandlers() {
 	)
 }
 
-func (h *ServerboundPacketsHandler) updateStatus(conn *device.Device, status device.Status, handle func(device.Status) bool) {
+func (h *ServerboundPacketsHandler) updateStatus(conn domain.Client, status domain.Status, handle func(domain.Status) bool) {
 	update := handle(status)
 	if update {
-		h.server.StatusHandler().HandleUpdate(parking.NewStatusUpdate(conn.UID(), status, conn.Col(), conn.Row()))
+		h.statusHandler.HandleUpdate(app.NewStatusUpdate(conn.UID(), status, conn.Col(), conn.Row()))
 	}
 }

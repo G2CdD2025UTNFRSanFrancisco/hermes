@@ -3,8 +3,8 @@ package main
 import (
 	"bufio"
 	"context"
-	"estacionamiento-backend/internal/device"
-	"estacionamiento-backend/internal/protocol"
+	device "estacionamiento-backend/internal/domain/device"
+	protocol "estacionamiento-backend/internal/domain/protocol"
 	"fmt"
 	"log"
 	"net"

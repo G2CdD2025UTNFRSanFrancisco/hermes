@@ -2,8 +2,8 @@ package ws
 
 import (
 	"context"
+	"estacionamiento-backend/internal/app/parking"
 	"estacionamiento-backend/internal/log"
-	"estacionamiento-backend/internal/parking"
 	"flag"
 	"log/slog"
 	"net/http"
@@ -15,14 +15,14 @@ type WebSocketServer struct {
 	clients        map[*WebSocketClient]bool
 	register       chan *WebSocketClient
 	unregister     chan *WebSocketClient
-	updates        chan *parking.Status
-	updatesHandler *parking.StatusHandler
+	updates        chan *app.Status
+	updatesHandler *app.StatusHandler
 	wg             *sync.WaitGroup
 	ctx            context.Context
 	logger         *slog.Logger
 }
 
-func NewWebSocketServer(addr string, updatesHandler *parking.StatusHandler, ctx context.Context, wg *sync.WaitGroup) *WebSocketServer {
+func NewWebSocketServer(addr string, updatesHandler *app.StatusHandler, ctx context.Context, wg *sync.WaitGroup) *WebSocketServer {
 	return &WebSocketServer{
 		addr:           addr,
 		clients:        make(map[*WebSocketClient]bool),
@@ -58,7 +58,7 @@ func (wss *WebSocketServer) Run() {
 		case client := <-wss.register:
 			wss.clients[client] = true
 			statuses := wss.updatesHandler.GetAllStatus()
-			go func(client *WebSocketClient, statuses []*parking.Status) {
+			go func(client *WebSocketClient, statuses []*app.Status) {
 				defer func() { recover() }()
 				for _, status := range statuses {
 					client.messages <- status

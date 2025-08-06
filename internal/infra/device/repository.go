@@ -3,7 +3,7 @@ package device
 import (
 	"context"
 	"errors"
-	domain "estacionamiento-backend/internal/device"
+	"estacionamiento-backend/internal/domain/device"
 	"estacionamiento-backend/internal/log"
 	"fmt"
 	"github.com/jackc/pgx/v5"
@@ -15,7 +15,7 @@ type RepositoryImpl struct {
 	db *pgxpool.Pool
 }
 
-func (r RepositoryImpl) FetchByUID(ctx context.Context, device *domain.Device, uid string) error {
+func (r RepositoryImpl) FetchByUID(ctx context.Context, device domain.Client, uid string) error {
 	dbRow := r.db.QueryRow(ctx, "SELECT col, row, secret, created_at, last_seen_at FROM devices WHERE uid=$1", uid)
 	device.SetUID(uid)
 	var lastSeenAt, createdAt time.Time
@@ -36,16 +36,16 @@ func (r RepositoryImpl) FetchByUID(ctx context.Context, device *domain.Device, u
 	return nil
 }
 
-func (r RepositoryImpl) Create(ctx context.Context, device *domain.Device) error {
+func (r RepositoryImpl) Create(ctx context.Context, device domain.Client) error {
 	_, err := r.db.Exec(ctx, "INSERT INTO devices(uid, created_at, last_seen_at) VALUES ($1, $2, $3)", device.UID(), device.CreatedAt(), device.LastSeen())
 	return err
 }
 
-func (r RepositoryImpl) Save(ctx context.Context, device *domain.Device) error {
+func (r RepositoryImpl) Save(ctx context.Context, device domain.Client) error {
 	_, err := r.db.Exec(ctx, "UPDATE devices SET last_seen_at=$1 WHERE  uid=$2", device.LastSeen(), device.UID())
 	return err
 }
 
-func NewRepositoryImpl(db *pgxpool.Pool) domain.Repository {
+func NewRepositoryImpl(db *pgxpool.Pool) domain.DeviceRepository {
 	return &RepositoryImpl{db: db}
 }
