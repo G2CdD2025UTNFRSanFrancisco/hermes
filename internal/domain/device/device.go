@@ -31,7 +31,7 @@ func (s Status) Valid() bool {
 	return s == FREE || s == OCCUPIED || s == OFFLINE || s == UNKNOWN
 }
 
-func (s Status) IsServerbound() bool {
+func (s Status) RequiresServerControl() bool {
 	return s == OFFLINE || s == UNKNOWN
 }
 
@@ -150,7 +150,7 @@ func (c *Device) UpdateStatus(status Status) bool {
 	if c.Status() == status {
 		return false
 	}
-	if status.IsServerbound() {
+	if status.RequiresServerControl() {
 		return false
 	}
 	log.Logger.Info("Updating device's status", "uid", c.uid, "from", c.Status(), "to", status)
@@ -164,9 +164,5 @@ func (c *Device) Heartbeat(status Status) bool {
 		return false
 	}
 	c.SetLastSeen(time.Now())
-	update := c.Status() != status && !status.IsServerbound()
-	if update {
-		c.SetStatus(status)
-	}
-	return update
+	return c.UpdateStatus(status)
 }
