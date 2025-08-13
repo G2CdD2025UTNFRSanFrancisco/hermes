@@ -136,7 +136,7 @@ func (c *Device) Authenticate(uid string, token string) error {
 		return fmt.Errorf("invalid token")
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(c.secret), []byte(token)); err != nil {
-		return nil
+		return fmt.Errorf("invalid secret")
 	}
 	c.SetLastSeen(time.Now())
 	c.SetStage(READY)
