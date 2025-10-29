@@ -98,7 +98,7 @@ func (wsc *WebSocketClient) close() {
 	})
 }
 
-func serveWebSocket(server *WebSocketServer, w http.ResponseWriter, r *http.Request) {
+func ServeWebSocket(server *WebSocketServer, w http.ResponseWriter, r *http.Request) {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		log.Println(err)

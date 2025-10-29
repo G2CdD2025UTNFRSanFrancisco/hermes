@@ -158,6 +158,7 @@ func (s *Server) Listen() {
 				continue
 			}
 			frame := protocol.Frame(s.buf[:n])
+			s.logger.Debug("Received frame from", addr.String(), "frame", frame)
 			if err = frame.Validate(); err != nil {
 				s.logger.Warn("Received invalid frame from", addr.String(), "frame", frame, "error", err)
 				continue

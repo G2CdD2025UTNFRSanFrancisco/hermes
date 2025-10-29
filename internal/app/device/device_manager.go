@@ -11,7 +11,7 @@ import (
 )
 
 type DeviceManagerImpl struct {
-	devices    map[string]domain.Client
+	devices    map[string]domain.Device
 	sender     protocol.FrameSender
 	dispatcher *protocol.Dispatcher
 }
@@ -28,11 +28,11 @@ func (m *DeviceManagerImpl) Send(addr *net.UDPAddr, packet protocol.Packet) erro
 	return nil
 }
 
-func (m *DeviceManagerImpl) GetAll() []domain.Client {
+func (m *DeviceManagerImpl) GetAll() []domain.Device {
 	return slices.Collect(maps.Values(m.devices))
 }
 
-func (m *DeviceManagerImpl) Get(addr *net.UDPAddr) domain.Client {
+func (m *DeviceManagerImpl) Get(addr *net.UDPAddr) domain.Device {
 	conn, ok := m.devices[addr.String()]
 	if ok {
 		return conn
@@ -40,11 +40,11 @@ func (m *DeviceManagerImpl) Get(addr *net.UDPAddr) domain.Client {
 	return nil
 }
 
-func (m *DeviceManagerImpl) Add(c domain.Client) {
+func (m *DeviceManagerImpl) Add(c domain.Device) {
 	m.devices[c.Addr().String()] = c
 }
 
-func (m *DeviceManagerImpl) Remove(c domain.Client) {
+func (m *DeviceManagerImpl) Remove(c domain.Device) {
 	delete(m.devices, c.Addr().String())
 }
 
@@ -76,7 +76,7 @@ func (m *DeviceManagerImpl) HandlePacket(addr *net.UDPAddr, frame protocol.Frame
 
 func NewDeviceManager(sender protocol.FrameSender, dispatcher *protocol.Dispatcher) domain.DeviceManager {
 	return &DeviceManagerImpl{
-		devices:    make(map[string]domain.Client),
+		devices:    make(map[string]domain.Device),
 		sender:     sender,
 		dispatcher: dispatcher,
 	}

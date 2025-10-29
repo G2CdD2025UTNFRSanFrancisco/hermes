@@ -4,7 +4,7 @@ import (
 	"context"
 	"estacionamiento-backend/internal/app/device"
 	"estacionamiento-backend/internal/config"
-	"estacionamiento-backend/internal/infra/device"
+	device "estacionamiento-backend/internal/infra/device"
 	"estacionamiento-backend/internal/infra/network/udp"
 	"estacionamiento-backend/internal/infra/network/ws"
 	"estacionamiento-backend/internal/log"
@@ -44,7 +44,8 @@ func main() {
 		udpServer.Devices(),
 		udpServer.StatusHandler(),
 		udpServer.Dispatcher(),
-		device.NewRepositoryImpl(udpServer.Pool()),
+		device.NewDeviceRepositoryImpl(udpServer.Pool()),
+		device.NewDeviceStatusHistoryRepositoryImpl(udpServer.Pool()),
 	)
 	sbh.RegisterHandlers()
 	log.Logger.Info("Packet handlers registered")

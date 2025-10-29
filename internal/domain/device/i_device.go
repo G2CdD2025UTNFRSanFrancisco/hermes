@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-type Client interface {
+type Device interface {
 	UID() string
 	Addr() *net.UDPAddr
 	Stage() Stage

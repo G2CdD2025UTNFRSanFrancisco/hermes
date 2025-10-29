@@ -1,4 +1,4 @@
-package device
+package infra
 
 import (
 	"context"
@@ -11,11 +11,11 @@ import (
 	"time"
 )
 
-type RepositoryImpl struct {
+type DeviceRepositoryImpl struct {
 	db *pgxpool.Pool
 }
 
-func (r RepositoryImpl) FetchByUID(ctx context.Context, device domain.Client, uid string) error {
+func (r DeviceRepositoryImpl) FetchByUID(ctx context.Context, device domain.Device, uid string) error {
 	dbRow := r.db.QueryRow(ctx, "SELECT col, row, secret, created_at, last_seen_at FROM devices WHERE uid=$1", uid)
 	device.SetUID(uid)
 	var lastSeenAt, createdAt time.Time
@@ -36,16 +36,16 @@ func (r RepositoryImpl) FetchByUID(ctx context.Context, device domain.Client, ui
 	return nil
 }
 
-func (r RepositoryImpl) Create(ctx context.Context, device domain.Client) error {
+func (r DeviceRepositoryImpl) Create(ctx context.Context, device domain.Device) error {
 	_, err := r.db.Exec(ctx, "INSERT INTO devices(uid, created_at, last_seen_at) VALUES ($1, $2, $3)", device.UID(), device.CreatedAt(), device.LastSeen())
 	return err
 }
 
-func (r RepositoryImpl) Save(ctx context.Context, device domain.Client) error {
+func (r DeviceRepositoryImpl) Save(ctx context.Context, device domain.Device) error {
 	_, err := r.db.Exec(ctx, "UPDATE devices SET last_seen_at=$1 WHERE  uid=$2", device.LastSeen(), device.UID())
 	return err
 }
 
-func NewRepositoryImpl(db *pgxpool.Pool) domain.DeviceRepository {
-	return &RepositoryImpl{db: db}
+func NewDeviceRepositoryImpl(db *pgxpool.Pool) domain.DeviceRepository {
+	return &DeviceRepositoryImpl{db: db}
 }

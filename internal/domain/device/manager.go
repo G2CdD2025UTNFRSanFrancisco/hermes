@@ -6,10 +6,10 @@ import (
 )
 
 type DeviceManager interface {
-	Add(c Client)
-	Remove(c Client)
-	Get(addr *net.UDPAddr) Client
-	GetAll() []Client
+	Add(c Device)
+	Remove(c Device)
+	Get(addr *net.UDPAddr) Device
+	GetAll() []Device
 	HandlePacket(addr *net.UDPAddr, frame protocol.Frame) error
 	Broadcast(packet protocol.Packet) int
 	Send(addr *net.UDPAddr, packet protocol.Packet) error

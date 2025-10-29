@@ -35,7 +35,13 @@ func (s Status) RequiresServerControl() bool {
 	return s == OFFLINE || s == UNKNOWN
 }
 
-type Device struct {
+type DeviceStatusHistory struct {
+	ID        int
+	Status    Status
+	DeviceID  string
+	UpdatedAt time.Time
+}
+type DeviceImpl struct {
 	uid       string
 	addr      *net.UDPAddr
 	stage     Stage
@@ -47,69 +53,69 @@ type Device struct {
 	secret    string
 }
 
-func NewDevice(addr *net.UDPAddr) Client {
-	return &Device{
+func NewDevice(addr *net.UDPAddr) Device {
+	return &DeviceImpl{
 		addr:   addr,
 		stage:  HANDSHAKE,
 		status: UNKNOWN,
 	}
 }
 
-func (c *Device) String() string {
+func (c *DeviceImpl) String() string {
 	return fmt.Sprintf("%s[%d] - [%s] last connection: %s", c.addr, c.stage, c.createdAt.Format(TimestampLayout), c.lastSeen.Format(TimestampLayout))
 }
 
-func (c *Device) SetUID(uid string) {
+func (c *DeviceImpl) SetUID(uid string) {
 	c.uid = uid
 }
-func (c *Device) SetCol(col int) {
+func (c *DeviceImpl) SetCol(col int) {
 	c.col = col
 }
-func (c *Device) SetRow(row int) {
+func (c *DeviceImpl) SetRow(row int) {
 	c.row = row
 }
-func (c *Device) SetLastSeen(t time.Time) {
+func (c *DeviceImpl) SetLastSeen(t time.Time) {
 	c.lastSeen = t
 }
-func (c *Device) SetCreatedAt(t time.Time) {
+func (c *DeviceImpl) SetCreatedAt(t time.Time) {
 	c.createdAt = t
 }
-func (c *Device) SetStage(s Stage) {
+func (c *DeviceImpl) SetStage(s Stage) {
 	c.stage = s
 }
-func (c *Device) SetSecret(secret string) {
+func (c *DeviceImpl) SetSecret(secret string) {
 	c.secret = secret
 }
-func (c *Device) SetStatus(s Status) {
+func (c *DeviceImpl) SetStatus(s Status) {
 	c.status = s
 }
 
-func (c *Device) UID() string {
+func (c *DeviceImpl) UID() string {
 	return c.uid
 }
-func (c *Device) Addr() *net.UDPAddr {
+func (c *DeviceImpl) Addr() *net.UDPAddr {
 	return c.addr
 }
-func (c *Device) Stage() Stage {
+func (c *DeviceImpl) Stage() Stage {
 	return c.stage
 }
-func (c *Device) CreatedAt() time.Time {
+func (c *DeviceImpl) CreatedAt() time.Time {
 	return c.createdAt
 }
-func (c *Device) LastSeen() time.Time {
+func (c *DeviceImpl) LastSeen() time.Time {
 	return c.lastSeen
 }
-func (c *Device) Col() int {
+func (c *DeviceImpl) Col() int {
 	return c.col
 }
-func (c *Device) Row() int {
+func (c *DeviceImpl) Row() int {
 	return c.row
 }
-func (c *Device) Status() Status {
+func (c *DeviceImpl) Status() Status {
 	return c.status
 }
 
-func (c *Device) Handshake(timestamp time.Time) (time.Time, error) {
+func (c *DeviceImpl) Handshake(timestamp time.Time) (time.Time, error) {
 	now := time.Now()
 	if c.Stage() != HANDSHAKE {
 		return now, fmt.Errorf("handshake out-stage")
@@ -124,7 +130,7 @@ func (c *Device) Handshake(timestamp time.Time) (time.Time, error) {
 	return now, nil
 }
 
-func (c *Device) Authenticate(uid string, token string) error {
+func (c *DeviceImpl) Authenticate(uid string, token string) error {
 	if c.Stage() != AUTHENTICATION {
 		return fmt.Errorf("invalid stage")
 	}
@@ -143,7 +149,7 @@ func (c *Device) Authenticate(uid string, token string) error {
 	return nil
 }
 
-func (c *Device) UpdateStatus(status Status) bool {
+func (c *DeviceImpl) UpdateStatus(status Status) bool {
 	if c.Stage() != READY {
 		return false
 	}
@@ -159,7 +165,7 @@ func (c *Device) UpdateStatus(status Status) bool {
 	return true
 }
 
-func (c *Device) Heartbeat(status Status) bool {
+func (c *DeviceImpl) Heartbeat(status Status) bool {
 	if c.Stage() != READY {
 		return false
 	}

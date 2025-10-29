@@ -40,7 +40,7 @@ func (wss *WebSocketServer) Start() {
 	addr := flag.String("addr", wss.addr, "http service address")
 	flag.Parse()
 	http.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
-		serveWebSocket(wss, w, r)
+		ServeWebSocket(wss, w, r)
 	})
 	wss.logger.Info("Server listening")
 	if err := http.ListenAndServe(*addr, nil); err != nil {
