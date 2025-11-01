@@ -1,13 +1,12 @@
 package domain
 
 import (
-	domain "estacionamiento-backend/internal/domain/device"
 	"time"
 )
 
 type ClientboundHandshake struct {
 	Timestamp time.Time
-	NextStage domain.Stage
+	NextStage byte
 }
 
 func (c *ClientboundHandshake) UID() byte {
@@ -19,7 +18,7 @@ func (c *ClientboundHandshake) Encode() (frame Frame, err error) {
 	if err := writer.WriteInt64(c.Timestamp.UnixNano()); err != nil {
 		return nil, err
 	}
-	if err := writer.WriteByte(byte(c.NextStage)); err != nil {
+	if err := writer.WriteByte(c.NextStage); err != nil {
 		return nil, err
 	}
 	frame, err = writer.Write()
@@ -37,7 +36,7 @@ func (c *ClientboundHandshake) Decode(frame Frame) error {
 		return err
 	}
 	c.Timestamp = time.Unix(0, timestamp)
-	c.NextStage = domain.Stage(nextStage)
+	c.NextStage = nextStage
 	return nil
 }
 
