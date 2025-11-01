@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"estacionamiento-backend/internal/app/parking"
 	"github.com/gorilla/websocket"
-	"log"
 	"net/http"
 	"sync"
 	"time"
@@ -98,10 +97,10 @@ func (wsc *WebSocketClient) close() {
 	})
 }
 
-func ServeWebSocket(server *WebSocketServer, w http.ResponseWriter, r *http.Request) {
+func ServeWebSocket(server *WebSocketServer, w http.ResponseWriter, r *http.Request) error {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		log.Println(err)
+		return err
 	}
 	client := &WebSocketClient{
 		conn:     conn,

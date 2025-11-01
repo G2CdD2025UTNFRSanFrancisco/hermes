@@ -40,7 +40,10 @@ func (wss *WebSocketServer) Start() {
 	addr := flag.String("addr", wss.addr, "http service address")
 	flag.Parse()
 	http.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
-		ServeWebSocket(wss, w, r)
+		if err := ServeWebSocket(wss, w, r); err != nil {
+			wss.logger.Error("failed to upgrade websocket connection", "error", err)
+			w.WriteHeader(http.StatusBadRequest)
+		}
 	})
 	wss.logger.Info("Server listening")
 	if err := http.ListenAndServe(*addr, nil); err != nil {
