@@ -119,4 +119,5 @@ func ServeWebSocket(server *WebSocketServer, w http.ResponseWriter, r *http.Requ
 		defer server.wg.Done()
 		client.read()
 	}()
+	return nil
 }
