@@ -117,7 +117,7 @@ func (c *DeviceImpl) Status() Status {
 
 func (c *DeviceImpl) Handshake(timestamp time.Time) (time.Time, error) {
 	now := time.Now()
-	if c.Stage() != HANDSHAKE {
+	if c.Stage() != HANDSHAKE && c.status != OFFLINE {
 		return now, fmt.Errorf("handshake out-stage")
 	}
 	c.SetStage(AUTHENTICATION)

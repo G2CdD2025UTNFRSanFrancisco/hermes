@@ -37,12 +37,14 @@ func NewServerboundPacketsHandler(
 func (h *ServerboundPacketsHandler) HandleHandshake(addr *net.UDPAddr, handshake *protocol.ServerboundHandshake) {
 	conn := h.deviceManager.Get(addr)
 	now, err := conn.Handshake(handshake.Timestamp)
+	nextStage := domain.AUTHENTICATION
 	if err != nil {
 		log.Logger.Error("Handshake failed", "error", err)
-		return
+		nextStage = domain.READY
 	}
 	if err := h.deviceManager.Send(addr, &protocol.ClientboundHandshake{
 		Timestamp: now,
+		NextStage: nextStage,
 	}); err != nil {
 		log.Logger.Error("Failed to send handshake to", addr.String(), "error", err)
 	}
