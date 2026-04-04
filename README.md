@@ -1,4 +1,4 @@
-# Backend Sistema de Estacionamiento
+# Hermes - Backend para detección de ocupación en Sistema de Estacionamiento Inteligente
 
 Este proyecto forma parte de la cátedra **Comunicación de Datos 2025** de la carrera **Ingeniería en Sistemas de Información** en la **UTN Facultad Regional San Francisco**. Nuestro grupo está desarrollando una solución para la detección de ocupación en el parque de estacionamiento de la facultad mediante sensores de distancia conectados a microcontroladores ESP32.
 
@@ -8,12 +8,11 @@ Este proyecto forma parte de la cátedra **Comunicación de Datos 2025** de la c
 
 Este backend tiene como objetivo:
 
-* Recibir datos desde dispositivos físicos (ESP32) conectados por red.
+* Recibir datos desde dispositivos físicos (ESP32) conectados por red WiFi.
 * Detectar si un lugar de estacionamiento está **ocupado**, **libre** o **offline**.
-* Almacenar esta información en una base de datos.
-* Exponer el estado en tiempo real en una página web mediante el uso de WebSockets.
+* Comunicar los cambios con el sistema de gestion de estacionamiento **Atenea**, que se encarga de mostrar el estado en tiempo real a los usuarios.
 
-La comunicación entre dispositivos y el backend se realiza a través de un protocolo binario personalizado sobre **UDP**, mientras que el backend se comunica con el frontend usando un servidor **WebSocket**.
+La comunicación entre dispositivos y el backend se realiza a través de un protocolo binario personalizado sobre **UDP**, mientras que Hermes se comunica con Atenea usando **RabbitMQ** como broker.
 
 ---
 
@@ -30,14 +29,6 @@ En este proyecto, el servidor UDP:
 * Escucha mensajes desde los dispositivos.
 * Valida, interpreta y responde paquetes binarios.
 * Lleva el seguimiento de cada dispositivo conectado.
-
----
-
-## 🚫 ¿Y el servidor WebSocket?
-
-El servidor WebSocket permite la comunicación **en tiempo real** entre el backend y la aplicación web del frontend. Cada vez que un dispositivo reporta un cambio de estado (por ejemplo, un lugar pasa de libre a ocupado), este cambio se envía automáticamente al frontend a través del canal WebSocket.
-
-Esto evita la necesidad de hacer polling constante y permite una visualización reactiva del estado del estacionamiento.
 
 ---
 
@@ -72,43 +63,6 @@ Cada mensaje es un paquete con estructura binaria:
 
 ---
 
-## 📂 Base de datos
-
-Se utiliza PostgreSQL para almacenar:
-
-* Información de los dispositivos (ubicación, uid, secrets, etc.).
-* Historial de estados (libre, ocupado, offline, unknown).
-
-### Estructura de tablas
-
-```sql
-CREATE TABLE devices (
-    uid TEXT PRIMARY KEY,
-    secret TEXT NOT NULL,
-    col INT NOT NULL,
-    row INT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL,
-    last_seen_at TIMESTAMPTZ NOT NULL,
-    UNIQUE (col, row)
-);
-
-CREATE TABLE devices_status_history (
-    id SERIAL PRIMARY KEY,
-    device_uid TEXT REFERENCES devices(uid),
-    status SMALLINT NOT NULL,
-    changed_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-```
-
-### Estados posibles
-
-* `0` - LIBRE
-* `1` - OCUPADO
-* `2` - OFFLINE
-* `3` - UNKNOWN (durante handshake/autenticación)
-
----
-
 ## 🛠️ Tecnologías utilizadas
 
 * `Go >= 1.21`
@@ -116,7 +70,7 @@ CREATE TABLE devices_status_history (
 * `bcrypt` para autenticación de dispositivos
 * `github.com/jackc/pgx/v5` para acceso a PostgreSQL
 * `golang-migrate/migrate` para migraciones
-* `gorilla/websocket` para comunicación en tiempo real con el frontend
+* `github.com/streadway/amqp` para comunicación con RabbitMQ
 ---
 
 ## © Créditos
