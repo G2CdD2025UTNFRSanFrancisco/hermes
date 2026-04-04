@@ -4,15 +4,17 @@ import (
 	"context"
 	"errors"
 	"estacionamiento-backend/internal/app/device"
-	parking "estacionamiento-backend/internal/app/parking"
+	apppark "estacionamiento-backend/internal/app/parking"
 	device "estacionamiento-backend/internal/domain/device"
+	"estacionamiento-backend/internal/domain/events"
 	protocol "estacionamiento-backend/internal/domain/protocol"
 	"estacionamiento-backend/internal/log"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"log/slog"
 	"net"
 	"sync"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type ServerState int
@@ -33,7 +35,8 @@ type Server struct {
 
 	buf               []byte
 	connectionManager device.DeviceManager
-	statusHandler     *parking.StatusHandler
+	statusHandler     *apppark.StatusHandler
+	eventBus          events.EventBus
 	dispatcher        *protocol.Dispatcher
 	healthcheck       *app.HealthChecker
 }
@@ -49,7 +52,7 @@ func NewServer(addr string, ctx context.Context, wg *sync.WaitGroup) (*Server, c
 	}
 	server.dispatcher = protocol.NewDispatcher()
 	server.connectionManager = app.NewDeviceManager(server, server.dispatcher)
-	server.statusHandler = parking.NewStatusHandler()
+	server.statusHandler = apppark.NewStatusHandler()
 	server.healthcheck = app.NewHealthChecker(ctx, wg, server.connectionManager, server.statusHandler)
 	server.logger = log.Logger.With("component", "udp-server", "addr", server.addr)
 	return server, ctx, cancel
@@ -80,8 +83,13 @@ func (s *Server) Dispatcher() *protocol.Dispatcher {
 	return s.dispatcher
 }
 
-func (s *Server) StatusHandler() *parking.StatusHandler {
+func (s *Server) StatusHandler() *apppark.StatusHandler {
 	return s.statusHandler
+}
+
+func (s *Server) SetEventBus(bus events.EventBus) {
+	s.eventBus = bus
+	s.statusHandler.SetEventBus(bus)
 }
 
 func (s *Server) Logger() *slog.Logger {
@@ -158,13 +166,13 @@ func (s *Server) Listen() {
 				continue
 			}
 			frame := protocol.Frame(s.buf[:n])
-			s.logger.Debug("Received frame from", addr.String(), "frame", frame)
+			s.logger.Debug("Received frame", "from", addr.String(), "frame", frame.String())
 			if err = frame.Validate(); err != nil {
-				s.logger.Warn("Received invalid frame from", addr.String(), "frame", frame, "error", err)
+				s.logger.Warn("Received invalid frame", "from", addr.String(), "frame", frame.String(), "error", err)
 				continue
 			}
 			if err = s.connectionManager.HandlePacket(addr, frame); err != nil {
-				s.logger.Warn("Failed to handle packet from", addr.String(), "frame", frame, "error", err)
+				s.logger.Warn("Failed to handle packet", "from", addr.String(), "frame", frame.String(), "error", err)
 			}
 		}
 	}

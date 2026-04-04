@@ -2,14 +2,14 @@ package domain
 
 import "context"
 
-type DeviceRepository interface {
-	FetchByUID(context.Context, Device, string) error
-	Create(context.Context, Device) error
-	Save(context.Context, Device) error
+type DeviceDTO struct {
+	ID     string `json:"id"`
+	Spot   string `json:"spot_id"`
+	Status string `json:"status"`
 }
 
-type DeviceStatusHistoryRepository interface {
-	Save(context.Context, DeviceStatusHistory) error
-	FetchByDevice(context.Context, string, int, int) ([]DeviceStatusHistory, error)
-	FetchLastByDevice(context.Context, DeviceStatusHistory, string) error
+type DeviceRepository interface {
+	FetchByUID(context.Context, Device, string) error
+	Save(context.Context, Device) error
+	FetchAll(context.Context) ([]DeviceDTO, error)
 }

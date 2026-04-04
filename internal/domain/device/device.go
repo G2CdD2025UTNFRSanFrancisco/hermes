@@ -3,9 +3,10 @@ package domain
 import (
 	"estacionamiento-backend/internal/log"
 	"fmt"
-	"golang.org/x/crypto/bcrypt"
 	"net"
 	"time"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 type Stage byte
@@ -43,11 +44,10 @@ type DeviceStatusHistory struct {
 }
 type DeviceImpl struct {
 	uid       string
+	spot      string
 	addr      *net.UDPAddr
 	stage     Stage
 	status    Status
-	col       int
-	row       int
 	createdAt time.Time
 	lastSeen  time.Time
 	secret    string
@@ -61,6 +61,16 @@ func NewDevice(addr *net.UDPAddr) Device {
 	}
 }
 
+func NewDeviceFromScratch(uid, secret, spot string) Device {
+	return &DeviceImpl{
+		uid:       uid,
+		spot:      spot,
+		secret:    secret,
+		createdAt: time.Now(),
+		lastSeen:  time.Now(),
+	}
+}
+
 func (c *DeviceImpl) String() string {
 	return fmt.Sprintf("%s[%d] - [%s] last connection: %s", c.addr, c.stage, c.createdAt.Format(TimestampLayout), c.lastSeen.Format(TimestampLayout))
 }
@@ -68,11 +78,8 @@ func (c *DeviceImpl) String() string {
 func (c *DeviceImpl) SetUID(uid string) {
 	c.uid = uid
 }
-func (c *DeviceImpl) SetCol(col int) {
-	c.col = col
-}
-func (c *DeviceImpl) SetRow(row int) {
-	c.row = row
+func (c *DeviceImpl) SetSpot(spot string) {
+	c.spot = spot
 }
 func (c *DeviceImpl) SetLastSeen(t time.Time) {
 	c.lastSeen = t
@@ -90,8 +97,14 @@ func (c *DeviceImpl) SetStatus(s Status) {
 	c.status = s
 }
 
+func (c *DeviceImpl) Secret() string {
+	return c.secret
+}
 func (c *DeviceImpl) UID() string {
 	return c.uid
+}
+func (c *DeviceImpl) Spot() string {
+	return c.spot
 }
 func (c *DeviceImpl) Addr() *net.UDPAddr {
 	return c.addr
@@ -104,12 +117,6 @@ func (c *DeviceImpl) CreatedAt() time.Time {
 }
 func (c *DeviceImpl) LastSeen() time.Time {
 	return c.lastSeen
-}
-func (c *DeviceImpl) Col() int {
-	return c.col
-}
-func (c *DeviceImpl) Row() int {
-	return c.row
 }
 func (c *DeviceImpl) Status() Status {
 	return c.status

@@ -2,11 +2,11 @@ package main
 
 import (
 	"context"
-	"estacionamiento-backend/internal/app/device"
+	appdev "estacionamiento-backend/internal/app/device"
 	"estacionamiento-backend/internal/config"
 	device "estacionamiento-backend/internal/infra/device"
+	eventbus "estacionamiento-backend/internal/infra/network/rabbitmq"
 	"estacionamiento-backend/internal/infra/network/udp"
-	"estacionamiento-backend/internal/infra/network/ws"
 	"estacionamiento-backend/internal/log"
 	"fmt"
 	"os"
@@ -17,35 +17,37 @@ import (
 func main() {
 	cfg := config.LoadConfig()
 	wg := &sync.WaitGroup{}
-	udpServer, ctx, cancel := udp.NewServer(fmt.Sprintf(":%s", cfg.UDPPort), context.Background(), wg)
-	wsServer := ws.NewWebSocketServer(fmt.Sprintf(":%s", cfg.HttpPort), udpServer.StatusHandler(), ctx, wg)
-	defer func() {
-		cancel()
-		wg.Wait()
-		log.Logger.Info("All services closed")
-	}()
+	udpServer, _, _ := udp.NewServer(fmt.Sprintf(":%s", cfg.UDPPort), context.Background(), wg)
 
 	if err := udpServer.Start(); err != nil {
 		log.Logger.Error("Failed to start UDP server", "error", err)
 		return
 	}
-
 	if err := udpServer.ConfigureDatabase(fmt.Sprintf("postgres://%s?sslmode=disable", cfg.GetDBAddr())); err != nil {
 		log.Logger.Error("Failed to configure database", "error", err)
 	}
 	log.Logger.Info("Database connection established")
+	udpServer.StatusHandler().SetRoutingKey(cfg.RabbitMQStatusRouteKey)
+	rabbitBus, err := eventbus.NewEventBus(cfg.RabbitMQURL, cfg.RabbitMQStatusExchange)
+	if err != nil {
+		log.Logger.Warn("RabbitMQ event bus disabled", "error", err)
+	} else {
+		udpServer.SetEventBus(rabbitBus)
+		defer func() {
+			if closeErr := rabbitBus.Close(); closeErr != nil {
+				log.Logger.Warn("Failed to close RabbitMQ event bus", "error", closeErr)
+			}
+		}()
+		log.Logger.Info("RabbitMQ event bus enabled", "exchange", cfg.RabbitMQStatusExchange, "routing_key", cfg.RabbitMQStatusRouteKey)
+	}
 	go udpServer.Listen()
 	log.Logger.Info("UDP Server Listening")
-	go wsServer.Start()
-	go wsServer.Run()
-	log.Logger.Info("WebSocket Server Listening")
-
-	sbh := app.NewServerboundPacketsHandler(
+	deviceRepository := device.NewDeviceRepositoryImpl(udpServer.Pool())
+	sbh := appdev.NewServerboundPacketsHandler(
 		udpServer.Devices(),
 		udpServer.StatusHandler(),
 		udpServer.Dispatcher(),
-		device.NewDeviceRepositoryImpl(udpServer.Pool()),
-		device.NewDeviceStatusHistoryRepositoryImpl(udpServer.Pool()),
+		deviceRepository,
 	)
 	sbh.RegisterHandlers()
 	log.Logger.Info("Packet handlers registered")

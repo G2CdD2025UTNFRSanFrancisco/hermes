@@ -2,7 +2,7 @@ package app
 
 import (
 	"context"
-	"estacionamiento-backend/internal/app/parking"
+	apppark "estacionamiento-backend/internal/app/parking"
 	"estacionamiento-backend/internal/domain/device"
 	protocol "estacionamiento-backend/internal/domain/protocol"
 	"estacionamiento-backend/internal/log"
@@ -11,26 +11,23 @@ import (
 )
 
 type ServerboundPacketsHandler struct {
-	deviceManager                 domain.DeviceManager
-	dispatcher                    *protocol.Dispatcher
-	deviceRepository              domain.DeviceRepository
-	deviceStatusHistoryRepository domain.DeviceStatusHistoryRepository
-	statusHandler                 *app.StatusHandler
+	deviceManager    domain.DeviceManager
+	dispatcher       *protocol.Dispatcher
+	deviceRepository domain.DeviceRepository
+	statusHandler    *apppark.StatusHandler
 }
 
 func NewServerboundPacketsHandler(
 	deviceManager domain.DeviceManager,
-	statusHandler *app.StatusHandler,
+	statusHandler *apppark.StatusHandler,
 	dispatcher *protocol.Dispatcher,
 	deviceRepository domain.DeviceRepository,
-	deviceStatusHistoryRepository domain.DeviceStatusHistoryRepository,
 ) *ServerboundPacketsHandler {
 	return &ServerboundPacketsHandler{
-		deviceManager:                 deviceManager,
-		statusHandler:                 statusHandler,
-		dispatcher:                    dispatcher,
-		deviceRepository:              deviceRepository,
-		deviceStatusHistoryRepository: deviceStatusHistoryRepository,
+		deviceManager:    deviceManager,
+		statusHandler:    statusHandler,
+		dispatcher:       dispatcher,
+		deviceRepository: deviceRepository,
 	}
 }
 
@@ -46,7 +43,7 @@ func (h *ServerboundPacketsHandler) HandleHandshake(addr *net.UDPAddr, handshake
 		Timestamp: now,
 		NextStage: nextStage,
 	}); err != nil {
-		log.Logger.Error("Failed to send handshake to", addr.String(), "error", err)
+		log.Logger.Error("Failed to send handshake", "addr", addr.String(), "error", err)
 	}
 }
 
@@ -55,10 +52,10 @@ func (h *ServerboundPacketsHandler) HandleServerboundAuthenticationRequest(addr 
 	response := protocol.ClientboundAuthenticationResponse{}
 	defer func() {
 		if err := h.deviceManager.Send(addr, &response); err != nil {
-			log.Logger.Error("Failed to send packet to", addr.String(), "error", err)
+			log.Logger.Error("Failed to send packet", "addr", addr.String(), "error", err)
 		}
 		if err := h.deviceRepository.Save(context.Background(), conn); err != nil {
-			log.Logger.Error("Failed to save connection state to", addr.String(), "error", err)
+			log.Logger.Error("Failed to save connection state", "addr", addr.String(), "error", err)
 		}
 	}()
 
@@ -72,13 +69,9 @@ func (h *ServerboundPacketsHandler) HandleServerboundAuthenticationRequest(addr 
 		log.Logger.Info("Failed to authenticate client", "from", addr.String(), "uid", conn.UID(), "created_at", conn.CreatedAt().Format(time.RFC3339))
 		return
 	}
-	var history domain.DeviceStatusHistory
-	if err := h.deviceStatusHistoryRepository.FetchLastByDevice(context.Background(), history, conn.UID()); err == nil {
-		conn.SetStatus(history.Status)
-	}
 	response.Result = protocol.SUCCESS
 	log.Logger.Info("Client authenticated", "from", addr.String(), "uid", conn.UID(), "created_at", conn.CreatedAt().Format(time.RFC3339), "last_known_status", conn.Status())
-	h.statusHandler.HandleUpdate(app.NewStatusUpdate(conn.UID(), conn.Status(), conn.Col(), conn.Row()))
+	h.statusHandler.HandleUpdate(apppark.NewStatusUpdate(conn.UID(), conn.Spot(), conn.Status()))
 }
 
 func (h *ServerboundPacketsHandler) HandleServerboundSlotStatusUpdate(addr *net.UDPAddr, update *protocol.ServerboundSlotStatusUpdate) {
@@ -101,10 +94,10 @@ func (h *ServerboundPacketsHandler) HandleServerboundHeartbeat(addr *net.UDPAddr
 	}
 	h.updateStatus(conn, status, conn.Heartbeat)
 	if err := h.deviceRepository.Save(context.Background(), conn); err != nil {
-		log.Logger.Error("Failed to save connection state to", addr.String(), "error", err)
+		log.Logger.Error("Failed to save connection state", "addr", addr.String(), "error", err)
 	}
 	if err := h.deviceManager.Send(addr, &protocol.ClientboundHeartbeatAck{Timestamp: time.Now()}); err != nil {
-		log.Logger.Error("Failed to send HeartbeatAck to", addr.String(), "error", err)
+		log.Logger.Error("Failed to send HeartbeatAck", "addr", addr.String(), "error", err)
 	}
 }
 
@@ -144,15 +137,6 @@ func (h *ServerboundPacketsHandler) RegisterHandlers() {
 func (h *ServerboundPacketsHandler) updateStatus(conn domain.Device, status domain.Status, handle func(domain.Status) bool) {
 	update := handle(status)
 	if update {
-		h.statusHandler.HandleUpdate(app.NewStatusUpdate(conn.UID(), status, conn.Col(), conn.Row()))
-		history := domain.DeviceStatusHistory{
-			DeviceID:  conn.UID(),
-			Status:    status,
-			UpdatedAt: time.Now(),
-		}
-		err := h.deviceStatusHistoryRepository.Save(context.Background(), history)
-		if err != nil {
-			log.Logger.Error("Failed to save device status history", "error", err)
-		}
+		h.statusHandler.HandleUpdate(apppark.NewStatusUpdate(conn.UID(), conn.Spot(), status))
 	}
 }

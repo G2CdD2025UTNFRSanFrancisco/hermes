@@ -4,21 +4,25 @@ import (
 	"estacionamiento-backend/internal/log"
 	"flag"
 	"fmt"
-	"github.com/joho/godotenv"
 	"os"
 	"strings"
 	"sync"
+
+	"github.com/joho/godotenv"
 )
 
 type Config struct {
-	AppEnv     string
-	UDPPort    string
-	HttpPort   string
-	DBUsername string
-	DBPassword string
-	DBHost     string
-	DBPort     string
-	DBName     string
+	AppEnv                 string
+	UDPPort                string
+	HttpPort               string
+	DBUsername             string
+	DBPassword             string
+	DBHost                 string
+	DBPort                 string
+	DBName                 string
+	RabbitMQURL            string
+	RabbitMQStatusExchange string
+	RabbitMQStatusRouteKey string
 }
 
 func (cfg *Config) GetDBAddr() string {
@@ -45,14 +49,17 @@ func LoadConfig() *Config {
 			}
 		}
 		config = &Config{
-			AppEnv:     env,
-			UDPPort:    getEnv("UDP_PORT", "8765"),
-			HttpPort:   getEnv("HTTP_PORT", "5555"),
-			DBUsername: getEnv("DB_USERNAME", "root"),
-			DBPassword: getEnv("DB_PASSWORD", "root"),
-			DBHost:     getEnv("DB_HOST", "localhost"),
-			DBPort:     getEnv("DB_PORT", "5432"),
-			DBName:     getEnv("DB_NAME", "estacionamiento"),
+			AppEnv:                 env,
+			UDPPort:                getEnv("UDP_PORT", "8765"),
+			HttpPort:               getEnv("HTTP_PORT", "5555"),
+			DBUsername:             getEnv("DB_USERNAME", "root"),
+			DBPassword:             getEnv("DB_PASSWORD", "root"),
+			DBHost:                 getEnv("DB_HOST", "localhost"),
+			DBPort:                 getEnv("DB_PORT", "5432"),
+			DBName:                 getEnv("DB_NAME", "estacionamiento-v2"),
+			RabbitMQURL:            getEnv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/"),
+			RabbitMQStatusExchange: getEnv("RABBITMQ_SPOT_STATUS_EXCHANGE", "atenea.spot.events"),
+			RabbitMQStatusRouteKey: getEnv("RABBITMQ_SPOT_STATUS_ROUTING_KEY", "spot.status.updated"),
 		}
 		log.Logger.Info("Config loaded")
 	})

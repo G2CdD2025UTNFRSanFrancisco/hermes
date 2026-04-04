@@ -1,172 +1,128 @@
 package main
 
 import (
-	"bufio"
 	"context"
-	device "estacionamiento-backend/internal/domain/device"
-	protocol "estacionamiento-backend/internal/domain/protocol"
 	"fmt"
 	"log"
+	"math/rand"
 	"net"
 	"os"
 	"os/signal"
 	"time"
+
+	device "estacionamiento-backend/internal/domain/device"
+	protocol "estacionamiento-backend/internal/domain/protocol"
 )
 
-var currentStatus = device.OFFLINE
+type User struct {
+	Username string
+	Password string
+	Status   device.Status
+}
 
 func main() {
-	start := time.Now()
-	ctx, cancel := context.WithCancel(context.Background())
-	conn, err := net.Dial("udp", ":8765")
-	if err != nil {
-		log.Fatalln("Failed to connect to server:", err)
-		return
+	rand.Seed(time.Now().UnixNano())
+
+	users := []User{
+		{"will", "asd1234", device.UNKNOWN},
+		{"6867795417fff293c64ea8477460a671", "-tPYLhNofUxMaq-Y15QE6BzzKnjwgKU2MGaBxTNm7Tw", device.UNKNOWN},
 	}
-	defer func() {
-		cancel()
-		if err := conn.Close(); err != nil {
-			log.Fatalln("Failed to close connection:", err)
-		}
-	}()
+
+	var port string
+	fmt.Printf("Enter server address (host:port): ")
+	_, _ = fmt.Scanln(&port)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 
 	signalChan := make(chan os.Signal, 1)
-	signal.Notify(signalChan, os.Interrupt, os.Kill)
+	signal.Notify(signalChan, os.Interrupt)
 
-	SendHandshake(conn, start)
-
-	reader := bufio.NewReader(conn)
-	buf := make([]byte, 1024)
-	for {
-		select {
-		case <-signalChan:
-			log.Println("Interrupt signal received, shutting down...")
-			return
-		default:
-			n, err := reader.Read(buf)
-			if err != nil {
-				fmt.Println("Error while trying to read: ", err)
-				return
-			}
-			if n == 0 {
-				continue
-			}
-			frame := protocol.Frame(buf[:n])
-			if err = frame.Validate(); err != nil {
-				log.Printf("Received from server invalid frame: %s\n", err)
-				continue
-			}
-			if frame.UID() == protocol.ClientboundHandshakeUID {
-				packet := protocol.ClientboundHandshake{}
-				if err := packet.Decode(frame); err != nil {
-					log.Printf("Failed to decode client bound handshake packet: %s\n", err)
-					continue
-				}
-				ping := packet.Timestamp.Sub(start).Milliseconds()
-				log.Printf("Received client bound handshake packet. (%dms)", ping)
-				go SendAuthentication(conn)
-				continue
-			}
-
-			if frame.UID() == protocol.ClientboundAuthenticationResponseUID {
-				packet := protocol.ClientboundAuthenticationResponse{}
-				if err := packet.Decode(frame); err != nil {
-					log.Printf("Failed to decode client bound handshake packet: %s\n", err)
-				}
-				if packet.Result != protocol.SUCCESS {
-					log.Println("authentication failed")
-					continue
-				}
-
-				log.Println("Welcome!")
-				currentStatus = device.UNKNOWN
-				go HeartbeatsJob(ctx, conn)
-				go UpdateStatus(ctx, conn)
-				continue
-			}
-			log.Printf("Received from server frame: %s\n", frame.String())
-		}
+	for i := range users {
+		u := &users[i]
+		go runUser(ctx, u, port)
 	}
+
+	<-signalChan
+	log.Println("Interrupt received, shutting down...")
 }
 
-func SendHandshake(conn net.Conn, timestamp time.Time) {
-	serverboundHandshake := &protocol.ServerboundHandshake{
-		Timestamp: timestamp,
-	}
-	handshake, err := serverboundHandshake.Encode()
+func runUser(ctx context.Context, user *User, addr string) {
+	conn, err := net.Dial("udp", addr)
 	if err != nil {
-		log.Fatalln("Failed to encode handshake packet:", err)
+		log.Printf("[%s] Failed to connect: %v\n", user.Username, err)
+		return
+	}
+	defer conn.Close()
+
+	start := time.Now()
+	sendHandshake(conn, start)
+	if !authenticate(conn, user) {
+		log.Printf("[%s] Authentication failed\n", user.Username)
+		return
 	}
 
-	if _, err := conn.Write(handshake); err != nil {
-		log.Fatalln("Failed to write handshake packet:", err)
-	}
-}
-
-func SendAuthentication(conn net.Conn) {
-	var password string
-	fmt.Printf("Enter Password: ")
-	_, _ = fmt.Scanln(&password)
-	fmt.Printf("Password: %s\n", password)
-	authenticationRequest := &protocol.ServerboundAuthenticationRequest{
-		ClientUID: "will",
-		Token:     password,
-	}
-	frame, err := authenticationRequest.Encode()
-	if err != nil {
-		log.Fatalln("Failed to encode authentication packet:", err)
-	}
-	if _, err := conn.Write(frame); err != nil {
-		log.Fatalln("Failed to write authentication packet:", err)
-	}
-}
-
-func HeartbeatsJob(ctx context.Context, conn net.Conn) {
 	ticker := time.NewTicker(5 * time.Second)
-	heartbeat := &protocol.ServerboundHeartbeat{}
 	defer ticker.Stop()
+
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if currentStatus == device.OFFLINE {
-				continue
+			// 50% chance de cambiar el estado
+			if rand.Intn(2) == 0 {
+				if user.Status == device.FREE {
+					user.Status = device.OCCUPIED
+				} else {
+					user.Status = device.FREE
+				}
 			}
-			heartbeat.Status = byte(currentStatus)
-			heartbeat.Timestamp = time.Now()
-			frame, err := heartbeat.Encode()
-			if err != nil {
-				log.Fatalln("Failed to encode heartbeat packet:", err)
-			}
-			if _, err := conn.Write(frame); err != nil {
-				log.Fatalln("Failed to write heartbeat packet:", err)
-			}
+			sendStatusUpdate(conn, user)
 		}
 	}
 }
 
-func UpdateStatus(ctx context.Context, conn net.Conn) {
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		default:
-			var status device.Status
-			_, _ = fmt.Scanf("%d", &status)
-			if status.Valid() {
-				currentStatus = status
-				update := protocol.ServerboundSlotStatusUpdate{
-					Status: byte(status),
-				}
-				frame, err := update.Encode()
-				if err != nil {
-					log.Fatalln("Failed to encode update packet:", err)
-				}
-				if _, err := conn.Write(frame); err != nil {
-					log.Fatalln("Failed to write update packet:", err)
-				}
-			}
-		}
+func sendHandshake(conn net.Conn, start time.Time) {
+	packet := &protocol.ServerboundHandshake{Timestamp: start}
+	frame, err := packet.Encode()
+	if err != nil {
+		log.Fatalln("Failed to encode handshake:", err)
 	}
+	if _, err := conn.Write(frame); err != nil {
+		log.Fatalln("Failed to send handshake:", err)
+	}
+}
+
+func authenticate(conn net.Conn, user *User) bool {
+	packet := &protocol.ServerboundAuthenticationRequest{
+		ClientUID: user.Username,
+		Token:     user.Password,
+	}
+	frame, err := packet.Encode()
+	if err != nil {
+		log.Fatalln("Failed to encode authentication:", err)
+	}
+	if _, err := conn.Write(frame); err != nil {
+		log.Fatalln("Failed to send authentication:", err)
+	}
+	// Suponemos que el servidor responde y autenticación es exitosa
+	// En prototipo no hacemos parseo real de la respuesta
+	user.Status = device.FREE
+	return true
+}
+
+func sendStatusUpdate(conn net.Conn, user *User) {
+	update := &protocol.ServerboundSlotStatusUpdate{
+		Status: byte(user.Status),
+	}
+	frame, err := update.Encode()
+	if err != nil {
+		log.Printf("[%s] Failed to encode status update: %v\n", user.Username, err)
+		return
+	}
+	if _, err := conn.Write(frame); err != nil {
+		log.Printf("[%s] Failed to send status update: %v\n", user.Username, err)
+	}
+	log.Printf("[%s] Sent status update: %v\n", user.Username, user.Status)
 }

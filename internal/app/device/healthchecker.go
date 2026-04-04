@@ -50,9 +50,8 @@ func (h *HealthChecker) Start() {
 					dvc.SetStatus(domain.OFFLINE)
 					h.statusHandler.HandleUpdate(app.NewStatusUpdate(
 						dvc.UID(),
+						dvc.Spot(),
 						dvc.Status(),
-						dvc.Col(),
-						dvc.Row(),
 					))
 				}
 			}
