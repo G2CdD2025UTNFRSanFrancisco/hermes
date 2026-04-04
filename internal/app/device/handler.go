@@ -2,10 +2,10 @@ package app
 
 import (
 	"context"
-	apppark "estacionamiento-backend/internal/app/parking"
-	"estacionamiento-backend/internal/domain/device"
-	protocol "estacionamiento-backend/internal/domain/protocol"
-	"estacionamiento-backend/internal/log"
+	apppark "hermes/internal/app/parking"
+	"hermes/internal/domain/device"
+	protocol "hermes/internal/domain/protocol"
+	"hermes/internal/log"
 	"net"
 	"time"
 )

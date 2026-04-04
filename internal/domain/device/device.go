@@ -1,8 +1,8 @@
 package domain
 
 import (
-	"estacionamiento-backend/internal/log"
 	"fmt"
+	"hermes/internal/log"
 	"net"
 	"time"
 

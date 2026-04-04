@@ -2,9 +2,9 @@ package app
 
 import (
 	"context"
-	"estacionamiento-backend/internal/app/parking"
-	"estacionamiento-backend/internal/domain/device"
-	"estacionamiento-backend/internal/log"
+	"hermes/internal/app/parking"
+	"hermes/internal/domain/device"
+	"hermes/internal/log"
 	"log/slog"
 	"sync"
 	"time"

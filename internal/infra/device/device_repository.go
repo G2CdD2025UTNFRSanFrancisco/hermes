@@ -3,9 +3,9 @@ package infra
 import (
 	"context"
 	"errors"
-	"estacionamiento-backend/internal/domain/device"
-	"estacionamiento-backend/internal/log"
 	"fmt"
+	"hermes/internal/domain/device"
+	"hermes/internal/log"
 	"time"
 
 	"github.com/jackc/pgx/v5"

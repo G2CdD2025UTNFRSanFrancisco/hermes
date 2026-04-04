@@ -1,7 +1,7 @@
 package domain
 
 import (
-	protocol "estacionamiento-backend/internal/domain/protocol"
+	protocol "hermes/internal/domain/protocol"
 	"net"
 )
 

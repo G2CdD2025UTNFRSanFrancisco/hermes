@@ -1,9 +1,9 @@
 package config
 
 import (
-	"estacionamiento-backend/internal/log"
 	"flag"
 	"fmt"
+	"hermes/internal/log"
 	"os"
 	"strings"
 	"sync"

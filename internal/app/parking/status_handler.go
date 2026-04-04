@@ -2,8 +2,8 @@ package app
 
 import (
 	"context"
-	domain "estacionamiento-backend/internal/domain/device"
-	"estacionamiento-backend/internal/domain/events"
+	domain "hermes/internal/domain/device"
+	"hermes/internal/domain/events"
 	"maps"
 	"slices"
 )

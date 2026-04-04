@@ -1,9 +1,9 @@
 package app
 
 import (
-	"estacionamiento-backend/internal/domain/device"
-	protocol "estacionamiento-backend/internal/domain/protocol"
-	"estacionamiento-backend/internal/log"
+	"hermes/internal/domain/device"
+	protocol "hermes/internal/domain/protocol"
+	"hermes/internal/log"
 	"maps"
 	"net"
 	"slices"

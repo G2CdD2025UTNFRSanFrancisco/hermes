@@ -10,8 +10,8 @@ import (
 	"os/signal"
 	"time"
 
-	device "estacionamiento-backend/internal/domain/device"
-	protocol "estacionamiento-backend/internal/domain/protocol"
+	device "hermes/internal/domain/device"
+	protocol "hermes/internal/domain/protocol"
 )
 
 type User struct {

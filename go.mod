@@ -1,4 +1,4 @@
-module estacionamiento-backend
+module hermes
 
 go 1.25.0
 

@@ -3,8 +3,8 @@ package rabbitmq
 import (
 	"context"
 	"encoding/json"
-	"estacionamiento-backend/internal/domain/events"
 	"fmt"
+	"hermes/internal/domain/events"
 	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
